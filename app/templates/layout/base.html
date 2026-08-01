@@ -29,17 +29,26 @@
 
         {% if current_user.is_authenticated %}
 
+        {% if current_user.role == "admin" %}
         <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('main.dashboard') }}">
+            <a class="nav-link" href="{{ url_for('admin.dashboard') }}">
                 Dashboard
             </a>
         </li>
-
-        <li class="nav-item ms-lg-3">
-            <span class="navbar-text text-white me-3">
-                {{ current_user.full_name }}
-            </span>
+        {% elif current_user.role == "teacher" %}
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('teacher.dashboard') }}">
+                Dashboard
+            </a>
         </li>
+        {% else %}
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('student.dashboard') }}">
+                Dashboard
+            </a>
+        </li>
+        {% endif %}
+
         <li class="nav-item">
             <a class="nav-link" href="{{ url_for('auth.profile') }}">
                 Profile
@@ -47,7 +56,7 @@
         </li>
 
         <li class="nav-item">
-            <a class="btn btn-light btn-sm" href="{{ url_for('auth.logout') }}">
+            <a class="nav-link" href="{{ url_for('auth.logout') }}">
                 Logout
             </a>
         </li>
@@ -57,6 +66,12 @@
         <li class="nav-item">
             <a class="nav-link" href="{{ url_for('auth.login') }}">
                 Login
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('auth.register') }}">
+                Register
             </a>
         </li>
 

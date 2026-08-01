@@ -3,6 +3,8 @@ from wtforms import (
     BooleanField,
     EmailField,
     PasswordField,
+    StringField,
+    SelectField,
     SubmitField,
 )
 from wtforms.validators import (
@@ -65,3 +67,53 @@ class ChangePasswordForm(FlaskForm):
     )
 
     submit = SubmitField("Change Password")
+    from wtforms import SelectField
+from wtforms.validators import EqualTo
+
+
+class RegistrationForm(FlaskForm):
+    full_name = StringField(
+        "Full Name",
+        validators=[
+            DataRequired(),
+            Length(min=3, max=120),
+        ],
+    )
+
+    email = EmailField(
+        "Email Address",
+        validators=[
+            DataRequired(),
+            Email(),
+        ],
+    )
+
+    role = SelectField(
+        "Account Type",
+        choices=[
+            ("student", "Student"),
+            ("teacher", "Teacher"),
+        ],
+        validators=[DataRequired()],
+    )
+
+    password = PasswordField(
+        "Password",
+        validators=[
+            DataRequired(),
+            Length(min=8, max=128),
+        ],
+    )
+
+    confirm_password = PasswordField(
+        "Confirm Password",
+        validators=[
+            DataRequired(),
+            EqualTo(
+                "password",
+                message="Passwords must match.",
+            ),
+        ],
+    )
+
+    submit = SubmitField("Create Account")
