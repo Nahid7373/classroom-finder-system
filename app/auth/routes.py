@@ -8,12 +8,17 @@ from flask import (
 )
 from flask_login import (
     current_user,
+    login_required,
     login_user,
     logout_user,
 )
 
 from app.auth.forms import LoginForm
 from app.models import User
+from app.auth.forms import (
+    ChangePasswordForm,
+    LoginForm,
+)
 
 auth_bp = Blueprint(
     "auth",
@@ -88,3 +93,54 @@ def logout():
     )
 
     return redirect(url_for("auth.login"))
+@auth_bp.route("/profile")
+@login_required
+def profile():
+    return render_template(
+        "auth/profile.html"
+    )
+
+
+@auth_bp.route(
+    "/change-password",
+    methods=["GET", "POST"],
+)
+@login_required
+def change_password():
+    form = ChangePasswordForm()
+
+    if form.validate_on_submit():
+        if not current_user.check_password(
+            form.current_password.data
+        ):
+            flash(
+                "Your current password is incorrect.",
+                "danger",
+            )
+
+            return render_template(
+                "auth/change_password.html",
+                form=form,
+            )
+
+        current_user.set_password(
+            form.new_password.data
+        )
+
+        from app.extensions import db
+
+        db.session.commit()
+
+        flash(
+            "Your password was changed successfully.",
+            "success",
+        )
+
+        return redirect(
+            url_for("auth.profile")
+        )
+
+    return render_template(
+        "auth/change_password.html",
+        form=form,
+    )
