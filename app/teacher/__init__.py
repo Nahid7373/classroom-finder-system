@@ -1,0 +1,1 @@
+from app.teacher.routes import teacher_bp
