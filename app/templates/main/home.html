@@ -1,0 +1,154 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Home | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row align-items-center py-5">
+
+    <div class="col-lg-7">
+
+        <span class="badge bg-primary-subtle text-primary mb-3">
+            Smart University Classroom Management
+        </span>
+
+        <h1 class="display-4 fw-bold">
+            Find your classroom quickly and easily
+        </h1>
+
+        <p class="lead text-muted mt-3">
+            Search class routines, teacher schedules,
+            room availability and free classrooms from
+            one simple system.
+        </p>
+
+        <div class="d-flex gap-3 mt-4">
+            <a href="/login" class="btn btn-primary btn-lg">
+                <i class="bi bi-box-arrow-in-right"></i>
+                Login
+            </a>
+
+            <a href="#features" class="btn btn-outline-primary btn-lg">
+                Explore Features
+            </a>
+        </div>
+
+    </div>
+
+    <div class="col-lg-5 mt-5 mt-lg-0">
+
+        <div class="card border-0 shadow-lg">
+
+            <div class="card-body p-5 text-center">
+
+                <i class="bi bi-search display-1 text-primary"></i>
+
+                <h3 class="mt-3">
+                    Classroom Search
+                </h3>
+
+                <p class="text-muted">
+                    Search by teacher, course,
+                    section, day, time or room.
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<section id="features" class="py-5">
+
+    <div class="text-center mb-5">
+
+        <h2 class="fw-bold">
+            Main Features
+        </h2>
+
+        <p class="text-muted">
+            Everything needed to manage and locate classrooms.
+        </p>
+
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-md-4">
+
+            <div class="card h-100 border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <i class="bi bi-calendar3 fs-1 text-primary"></i>
+
+                    <h4 class="mt-3">
+                        Routine Search
+                    </h4>
+
+                    <p class="text-muted">
+                        Search complete class routines
+                        using multiple filters.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card h-100 border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <i class="bi bi-door-open fs-1 text-primary"></i>
+
+                    <h4 class="mt-3">
+                        Free Classroom
+                    </h4>
+
+                    <p class="text-muted">
+                        Find available classrooms
+                        for a selected day and time.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card h-100 border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <i class="bi bi-upload fs-1 text-primary"></i>
+
+                    <h4 class="mt-3">
+                        Routine Import
+                    </h4>
+
+                    <p class="text-muted">
+                        Admins can upload departmental
+                        routine files each semester.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
