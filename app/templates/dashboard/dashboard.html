@@ -6,72 +6,210 @@ Dashboard | Classroom Finder
 
 {% block content %}
 
-<div class="d-flex justify-content-between
-            align-items-center mb-4">
+<div class="d-flex flex-column flex-md-row
+            justify-content-between align-items-md-center
+            mb-4 gap-3">
 
     <div>
-        <h1 class="fw-bold">
-            Admin Dashboard
+        <span class="badge bg-primary-subtle text-primary mb-2">
+            Administrator
+        </span>
+
+        <h1 class="fw-bold mb-1">
+            Welcome, {{ current_user.full_name }}
         </h1>
 
         <p class="text-muted mb-0">
-            Welcome, {{ current_user.full_name }}.
+            Manage the Classroom Finder System from one place.
         </p>
     </div>
 
-    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger">
-        <i class="bi bi-box-arrow-right"></i>
-        Logout
-    </a>
+    <div>
+        <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger">
+            <i class="bi bi-box-arrow-right"></i>
+            Logout
+        </a>
+    </div>
 
 </div>
 
-<div class="row g-4">
+<div class="row g-4 mb-5">
 
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-3">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-building fs-1 text-primary"></i>
+
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">
+                            Departments
+                        </p>
+
+                        <h3 class="fw-bold mb-0">
+                            —
+                        </h3>
+                    </div>
+
+                    <i class="bi bi-building
+                              fs-1 text-primary">
+                    </i>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">
+                            Teachers
+                        </p>
+
+                        <h3 class="fw-bold mb-0">
+                            —
+                        </h3>
+                    </div>
+
+                    <i class="bi bi-person-workspace
+                              fs-1 text-primary">
+                    </i>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">
+                            Classrooms
+                        </p>
+
+                        <h3 class="fw-bold mb-0">
+                            —
+                        </h3>
+                    </div>
+
+                    <i class="bi bi-door-open
+                              fs-1 text-primary">
+                    </i>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">
+                            Active Semester
+                        </p>
+
+                        <h3 class="fw-bold mb-0">
+                            —
+                        </h3>
+                    </div>
+
+                    <i class="bi bi-calendar-check
+                              fs-1 text-primary">
+                    </i>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<h2 class="fw-bold mb-4">
+    Management Modules
+</h2>
+
+<div class="row g-4">
+
+    <div class="col-md-6 col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <i class="bi bi-building
+                          fs-1 text-primary">
+                </i>
 
                 <h4 class="mt-3">
                     Departments
                 </h4>
 
                 <p class="text-muted">
-                    Department management will be added later.
+                    Department management will be added
+                    after the routine analysis.
                 </p>
+
+                <button class="btn btn-outline-primary" disabled>
+                    Coming Later
+                </button>
+
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-upload fs-1 text-primary"></i>
+
+                <i class="bi bi-upload
+                          fs-1 text-primary">
+                </i>
 
                 <h4 class="mt-3">
                     Upload Routine
                 </h4>
 
                 <p class="text-muted">
-                    Routine importing will be added after analysis.
+                    PDF and Excel importing will be added
+                    after all routine formats are analysed.
                 </p>
+
+                <button class="btn btn-outline-primary" disabled>
+                    Coming Later
+                </button>
+
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-door-open fs-1 text-primary"></i>
+
+                <i class="bi bi-search
+                          fs-1 text-primary">
+                </i>
 
                 <h4 class="mt-3">
-                    Classrooms
+                    Classroom Search
                 </h4>
 
                 <p class="text-muted">
-                    Classroom management will be added later.
+                    Search functionality will be connected
+                    after the routine database is ready.
                 </p>
+
+                <button class="btn btn-outline-primary" disabled>
+                    Coming Later
+                </button>
+
             </div>
         </div>
     </div>
