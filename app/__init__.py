@@ -1,7 +1,12 @@
 from flask import Flask
 
 from config import Config
-from app.extensions import bcrypt, db, login_manager
+from app.extensions import (
+    bcrypt,
+    db,
+    login_manager,
+    migrate,
+)
 
 
 def create_app():
@@ -11,6 +16,7 @@ def create_app():
     db.init_app(app)
     bcrypt.init_app(app)
     login_manager.init_app(app)
+    migrate.init_app(app, db)
 
     from app.admin import admin_bp
     from app.auth.routes import auth_bp
@@ -24,9 +30,7 @@ def create_app():
     app.register_blueprint(student_bp)
     app.register_blueprint(teacher_bp)
 
-    from app import models
-
-    with app.app_context():
-        db.create_all()
+    # Import models so Flask-Migrate can detect them.
+    from app import models  # noqa: F401
 
     return app

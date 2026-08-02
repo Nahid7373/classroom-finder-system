@@ -3,15 +3,15 @@ from wtforms import (
     BooleanField,
     EmailField,
     PasswordField,
-    StringField,
     SelectField,
+    StringField,
     SubmitField,
 )
 from wtforms.validators import (
     DataRequired,
     Email,
-    Length,
     EqualTo,
+    Length,
 )
 
 
@@ -35,7 +35,6 @@ class LoginForm(FlaskForm):
     remember = BooleanField("Remember me")
 
     submit = SubmitField("Login")
-from wtforms.validators import EqualTo
 
 
 class ChangePasswordForm(FlaskForm):
@@ -67,8 +66,6 @@ class ChangePasswordForm(FlaskForm):
     )
 
     submit = SubmitField("Change Password")
-    from wtforms import SelectField
-from wtforms.validators import EqualTo
 
 
 class RegistrationForm(FlaskForm):
