@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, flash, redirect, url_for
 
 from config import Config
 from app.extensions import (
@@ -29,6 +29,18 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(teacher_bp)
+
+    @app.errorhandler(413)
+    def file_too_large(_error):
+        flash(
+            "The selected file is too large. "
+            "Maximum allowed size is 20 MB.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.upload_routine")
+        )
 
     # Import models so Flask-Migrate can detect them.
     from app import models  # noqa: F401

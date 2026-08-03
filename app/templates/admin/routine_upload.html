@@ -1,0 +1,48 @@
+{% extends "layout/base.html" %}
+
+{% block title %}Upload Routine{% endblock %}
+
+{% block content %}
+
+<div class="container mt-4">
+
+    <div class="card shadow">
+
+        <div class="card-header">
+            <h3>📄 Upload Routine</h3>
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST" enctype="multipart/form-data">
+
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    {{ form.department_id.label(class="form-label") }}
+                    {{ form.department_id(class="form-select") }}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.semester_id.label(class="form-label") }}
+                    {{ form.semester_id(class="form-select") }}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.routine_file.label(class="form-label") }}
+                    {{ form.routine_file(class="form-control") }}
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Upload Routine
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

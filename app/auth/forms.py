@@ -114,3 +114,4 @@ class RegistrationForm(FlaskForm):
     )
 
     submit = SubmitField("Create Account")
+    

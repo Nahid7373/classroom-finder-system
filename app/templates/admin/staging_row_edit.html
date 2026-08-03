@@ -1,0 +1,212 @@
+{% extends "layout/base.html" %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2>Edit Routine Row</h2>
+
+        <p class="text-muted">
+            Import #{{ routine_import.id }}
+            · Row #{{ row.id }}
+        </p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <form method="POST">
+                {{ form.hidden_tag() }}
+
+                {% if form.errors %}
+                <div class="alert alert-danger">
+                    <strong>
+                        Please correct the following:
+                    </strong>
+
+                    <ul class="mb-0 mt-2">
+                        {% for field_name, errors
+                        in form.errors.items() %}
+
+                        {% for error in errors %}
+                        <li>
+                            {{
+                            form[field_name]
+                            .label.text
+                            }}:
+                            {{ error }}
+                        </li>
+                        {% endfor %}
+
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        {{
+                        form.day_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.day_raw(
+                        class="form-select"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-4">
+                        {{
+                        form.start_time_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.start_time_raw(
+                        class="form-control",
+                        type="time"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-4">
+                        {{
+                        form.end_time_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.end_time_raw(
+                        class="form-control",
+                        type="time"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-4">
+                        {{
+                        form.student_department_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.student_department_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-4">
+                        {{
+                        form.batch_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.batch_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-4">
+                        {{
+                        form.section_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.section_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-6">
+                        {{
+                        form.course_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.course_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-6">
+                        {{
+                        form.faculty_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.faculty_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-6">
+                        {{
+                        form.room_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.room_raw(
+                        class="form-control"
+                        )
+                        }}
+                    </div>
+
+                    <div class="col-md-6">
+                        {{
+                        form.class_type_raw.label(
+                        class="form-label"
+                        )
+                        }}
+
+                        {{
+                        form.class_type_raw(
+                        class="form-select"
+                        )
+                        }}
+                    </div>
+
+                </div>
+
+                <div class="mt-4">
+                    {{
+                    form.submit(
+                    class="btn btn-primary"
+                    )
+                    }}
+
+                    <a href="{{ url_for(
+                            'admin.review_routine',
+                            import_id=routine_import.id
+                        ) }}" class="btn btn-outline-secondary">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}
