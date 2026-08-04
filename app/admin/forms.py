@@ -11,6 +11,7 @@ from wtforms import (
 )
 from wtforms.validators import (
     DataRequired,
+    Length,
     Optional,
 )
 
@@ -112,5 +113,34 @@ class StagingRowEditForm(FlaskForm):
     submit = SubmitField("Save Changes")
 
 
+class ClassroomForm(FlaskForm):
+    room_no = StringField(
+        "Room Number",
+        validators=[
+            DataRequired(),
+            Length(max=50),
+        ],
+    )
+
+    room_type = SelectField(
+        "Room Type",
+        choices=[
+            ("regular", "Regular Classroom"),
+            ("lab", "Laboratory"),
+        ],
+        validators=[DataRequired()],
+    )
+
+    submit = SubmitField("Save Classroom")
+
+
 class PublishRoutineForm(FlaskForm):
     submit = SubmitField("Publish Routine")
+
+
+class DeleteClassroomForm(FlaskForm):
+    submit = SubmitField("Delete Classroom")
+
+
+class SyncClassroomsForm(FlaskForm):
+    submit = SubmitField("Sync Published Rooms")

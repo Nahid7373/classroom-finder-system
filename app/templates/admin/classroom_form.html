@@ -1,0 +1,57 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+{{ page_title }} | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+            <div>
+                <h1 class="fw-bold mb-1">{{ page_title }}</h1>
+                <p class="text-muted mb-0">
+                    Room names are normalized automatically.
+                </p>
+            </div>
+
+            <a href="{{ url_for('admin.classrooms') }}"
+               class="btn btn-outline-secondary">
+                Back
+            </a>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-3">
+                        {{ form.room_no.label(class="form-label") }}
+                        {{ form.room_no(class="form-control", placeholder="Example: 205 or E-4") }}
+
+                        {% for error in form.room_no.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-4">
+                        {{ form.room_type.label(class="form-label") }}
+                        {{ form.room_type(class="form-select") }}
+
+                        {% for error in form.room_type.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        {{ submit_label }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

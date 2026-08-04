@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from functools import wraps
 from pathlib import Path
 from uuid import uuid4
@@ -16,9 +17,12 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app.admin.forms import (
+    ClassroomForm,
+    DeleteClassroomForm,
     PublishRoutineForm,
     RoutineUploadForm,
     StagingRowEditForm,
+    SyncClassroomsForm,
 )
 from app.extensions import db
 from app.models import (
@@ -132,18 +136,456 @@ def build_faculty_lookup(department_id):
     }
 
 
+def normalize_room_no(value):
+    cleaned_value = " ".join(
+        str(value or "").strip().split()
+    )
+
+    if not cleaned_value:
+        return ""
+
+    cleaned_value = re.sub(
+        r"^(ROOM|RM)\s*[-:#]?\s*",
+        "",
+        cleaned_value,
+        flags=re.IGNORECASE,
+    )
+
+    return cleaned_value.strip(" -").upper()
+
+
+def infer_room_type(room_no):
+    normalized_room = normalize_room_no(
+        room_no
+    )
+
+    if "LAB" in normalized_room:
+        return "lab"
+
+    return "regular"
+
+
 def build_classroom_lookup():
     return {
-        normalize_text(classroom.room_no): classroom
+        normalize_room_no(
+            classroom.room_no
+        ): classroom
         for classroom in Classroom.query.all()
     }
+
+
+def get_or_create_classroom(
+    room_value,
+    classroom_lookup,
+):
+    normalized_room = normalize_room_no(
+        room_value
+    )
+
+    if not normalized_room:
+        return None
+
+    classroom = classroom_lookup.get(
+        normalized_room
+    )
+
+    if classroom is not None:
+        return classroom
+
+    classroom = Classroom(
+        room_no=normalized_room,
+        room_type=infer_room_type(
+            normalized_room
+        ),
+    )
+
+    db.session.add(classroom)
+    db.session.flush()
+
+    classroom_lookup[normalized_room] = (
+        classroom
+    )
+
+    return classroom
 
 
 @admin_bp.route("/dashboard")
 @admin_required
 def dashboard():
+    active_semester = (
+        Semester.query
+        .filter_by(is_active=True)
+        .order_by(Semester.id.desc())
+        .first()
+    )
+
+    counts = {
+        "departments": Department.query.count(),
+        "teachers": Faculty.query.count(),
+        "classrooms": Classroom.query.count(),
+        "published_routines": (
+            RoutineImport.query
+            .filter_by(status="published")
+            .count()
+        ),
+    }
+
     return render_template(
-        "dashboard/dashboard.html"
+        "dashboard/dashboard.html",
+        counts=counts,
+        active_semester=active_semester,
+    )
+
+
+@admin_bp.route("/classrooms")
+@admin_required
+def classrooms():
+    search_value = str(
+        request.args.get("q", "")
+    ).strip()
+
+    query = Classroom.query
+
+    if search_value:
+        query = query.filter(
+            Classroom.room_no.ilike(
+                f"%{search_value}%"
+            )
+        )
+
+    classroom_rows = query.order_by(
+        Classroom.room_no
+    ).all()
+
+    delete_form = DeleteClassroomForm()
+    sync_form = SyncClassroomsForm()
+
+    linked_counts = dict(
+        db.session.query(
+            ClassEvent.classroom_id,
+            db.func.count(ClassEvent.id),
+        )
+        .filter(
+            ClassEvent.classroom_id.isnot(None)
+        )
+        .group_by(ClassEvent.classroom_id)
+        .all()
+    )
+
+    return render_template(
+        "admin/classrooms.html",
+        classrooms=classroom_rows,
+        search_value=search_value,
+        linked_counts=linked_counts,
+        delete_form=delete_form,
+        sync_form=sync_form,
+    )
+
+
+@admin_bp.route(
+    "/classrooms/create",
+    methods=["GET", "POST"],
+)
+@admin_required
+def create_classroom():
+    form = ClassroomForm()
+
+    if form.validate_on_submit():
+        room_no = normalize_room_no(
+            form.room_no.data
+        )
+
+        existing_classroom = None
+
+        if room_no:
+            existing_classroom = (
+                Classroom.query
+                .filter(
+                    db.func.upper(
+                        Classroom.room_no
+                    ) == room_no
+                )
+                .first()
+            )
+
+        if not room_no:
+            form.room_no.errors.append(
+                "Please enter a valid room number."
+            )
+
+        elif existing_classroom is not None:
+            form.room_no.errors.append(
+                "This classroom already exists."
+            )
+
+        else:
+            classroom = Classroom(
+                room_no=room_no,
+                room_type=form.room_type.data,
+            )
+
+            db.session.add(classroom)
+            db.session.commit()
+
+            flash(
+                f"Classroom {room_no} added successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.classrooms")
+            )
+
+    return render_template(
+        "admin/classroom_form.html",
+        form=form,
+        page_title="Add Classroom",
+        submit_label="Add Classroom",
+    )
+
+
+@admin_bp.route(
+    "/classrooms/<int:classroom_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_classroom(classroom_id):
+    classroom = db.session.get(
+        Classroom,
+        classroom_id,
+    )
+
+    if classroom is None:
+        abort(404)
+
+    form = ClassroomForm(
+        obj=classroom
+    )
+
+    if form.validate_on_submit():
+        room_no = normalize_room_no(
+            form.room_no.data
+        )
+
+        duplicate = None
+
+        if room_no:
+            duplicate = (
+                Classroom.query
+                .filter(
+                    db.func.upper(
+                        Classroom.room_no
+                    ) == room_no,
+                    Classroom.id != classroom.id,
+                )
+                .first()
+            )
+
+        if not room_no:
+            form.room_no.errors.append(
+                "Please enter a valid room number."
+            )
+
+        elif duplicate is not None:
+            form.room_no.errors.append(
+                "Another classroom already uses this room number."
+            )
+
+        else:
+            classroom.room_no = room_no
+            classroom.room_type = (
+                form.room_type.data
+            )
+
+            ClassEvent.query.filter_by(
+                classroom_id=classroom.id
+            ).update(
+                {ClassEvent.room_raw: room_no},
+                synchronize_session=False,
+            )
+
+            db.session.commit()
+
+            flash(
+                f"Classroom {room_no} updated successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.classrooms")
+            )
+
+    if request.method == "GET":
+        form.room_no.data = classroom.room_no
+        form.room_type.data = (
+            classroom.room_type
+        )
+
+    return render_template(
+        "admin/classroom_form.html",
+        form=form,
+        page_title="Edit Classroom",
+        submit_label="Save Changes",
+        classroom=classroom,
+    )
+
+
+@admin_bp.route(
+    "/classrooms/<int:classroom_id>/delete",
+    methods=["POST"],
+)
+@admin_required
+def delete_classroom(classroom_id):
+    form = DeleteClassroomForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The delete request was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.classrooms")
+        )
+
+    classroom = db.session.get(
+        Classroom,
+        classroom_id,
+    )
+
+    if classroom is None:
+        abort(404)
+
+    linked_event_count = (
+        ClassEvent.query
+        .filter_by(
+            classroom_id=classroom.id
+        )
+        .count()
+    )
+
+    if linked_event_count:
+        flash(
+            f"Classroom {classroom.room_no} cannot be deleted because "
+            f"it is linked to {linked_event_count} class event(s).",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.classrooms")
+        )
+
+    room_no = classroom.room_no
+
+    db.session.delete(classroom)
+    db.session.commit()
+
+    flash(
+        f"Classroom {room_no} deleted successfully.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.classrooms")
+    )
+
+
+@admin_bp.route(
+    "/classrooms/sync",
+    methods=["POST"],
+)
+@admin_required
+def sync_classrooms():
+    form = SyncClassroomsForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The synchronization request was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.classrooms")
+        )
+
+    published_events = (
+        ClassEvent.query
+        .join(
+            RoutineImport,
+            RoutineImport.id
+            == ClassEvent.routine_import_id,
+        )
+        .filter(
+            RoutineImport.status == "published",
+            ClassEvent.room_raw.isnot(None),
+            ClassEvent.room_raw != "",
+        )
+        .all()
+    )
+
+    classroom_lookup = (
+        build_classroom_lookup()
+    )
+
+    classrooms_before = len(
+        classroom_lookup
+    )
+    linked_count = 0
+
+    try:
+        for event in published_events:
+            classroom = get_or_create_classroom(
+                event.room_raw,
+                classroom_lookup,
+            )
+
+            if classroom is None:
+                continue
+
+            normalized_room = (
+                classroom.room_no
+            )
+
+            if (
+                event.classroom_id
+                != classroom.id
+            ):
+                event.classroom_id = classroom.id
+                linked_count += 1
+
+            event.room_raw = normalized_room
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Classroom synchronization failed."
+        )
+
+        flash(
+            "Classroom synchronization failed.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.classrooms")
+        )
+
+    created_count = (
+        len(classroom_lookup)
+        - classrooms_before
+    )
+
+    flash(
+        f"Classroom synchronization completed: "
+        f"{created_count} classroom(s) created and "
+        f"{linked_count} class event(s) linked.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.classrooms")
     )
 
 
@@ -998,10 +1440,15 @@ def publish_routine(import_id):
                 )
             )
 
-            classroom = classroom_lookup.get(
-                normalize_text(
-                    source_row.room_raw
-                )
+            classroom = get_or_create_classroom(
+                source_row.room_raw,
+                classroom_lookup,
+            )
+
+            normalized_room = (
+                classroom.room_no
+                if classroom is not None
+                else None
             )
 
             class_event = ClassEvent(
@@ -1047,9 +1494,7 @@ def publish_routine(import_id):
                 faculty_raw=(
                     source_row.faculty_raw
                 ),
-                room_raw=(
-                    source_row.room_raw
-                ),
+                room_raw=normalized_room,
                 source_location=(
                     source_row.source_location
                 ),
