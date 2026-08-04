@@ -1,0 +1,1193 @@
+from datetime import datetime, timezone
+from functools import wraps
+from pathlib import Path
+from uuid import uuid4
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
+
+from app.admin.forms import (
+    PublishRoutineForm,
+    RoutineUploadForm,
+    StagingRowEditForm,
+)
+from app.extensions import db
+from app.models import (
+    ClassEvent,
+    ClassEventAudience,
+    Classroom,
+    Course,
+    Department,
+    Faculty,
+    RoutineImport,
+    Semester,
+    StagingRow,
+    ValidationIssue,
+)
+from app.parsers.parser_router import ParserRouter
+from app.parsers.staging_service import StagingService
+from app.parsers.validator import EventValidator
+
+
+admin_bp = Blueprint(
+    "admin",
+    __name__,
+    url_prefix="/admin",
+)
+
+
+def admin_required(view_function):
+    @wraps(view_function)
+    @login_required
+    def wrapped_view(*args, **kwargs):
+        if current_user.role != "admin":
+            abort(403)
+
+        return view_function(*args, **kwargs)
+
+    return wrapped_view
+
+
+def normalize_text(value):
+    if value is None:
+        return ""
+
+    return " ".join(
+        str(value).strip().upper().split()
+    )
+
+
+def parse_routine_time(value):
+    cleaned_value = str(value or "").strip()
+
+    supported_formats = (
+        "%H:%M",
+        "%H:%M:%S",
+        "%I:%M %p",
+        "%I:%M%p",
+    )
+
+    for time_format in supported_formats:
+        try:
+            return datetime.strptime(
+                cleaned_value,
+                time_format,
+            ).time()
+
+        except ValueError:
+            continue
+
+    raise ValueError(
+        f"Invalid routine time: {cleaned_value}"
+    )
+
+
+def build_department_lookup():
+    lookup = {}
+
+    for department in Department.query.all():
+        lookup[
+            normalize_text(
+                department.department_code
+            )
+        ] = department
+
+        lookup[
+            normalize_text(
+                department.department_name
+            )
+        ] = department
+
+    return lookup
+
+
+def build_course_lookup(department_id):
+    courses = Course.query.filter_by(
+        department_id=department_id
+    ).all()
+
+    return {
+        normalize_text(course.course_code): course
+        for course in courses
+    }
+
+
+def build_faculty_lookup(department_id):
+    faculty_members = Faculty.query.filter_by(
+        department_id=department_id
+    ).all()
+
+    return {
+        normalize_text(member.short_name): member
+        for member in faculty_members
+    }
+
+
+def build_classroom_lookup():
+    return {
+        normalize_text(classroom.room_no): classroom
+        for classroom in Classroom.query.all()
+    }
+
+
+@admin_bp.route("/dashboard")
+@admin_required
+def dashboard():
+    return render_template(
+        "dashboard/dashboard.html"
+    )
+
+
+@admin_bp.route(
+    "/routines/upload",
+    methods=["GET", "POST"],
+)
+@admin_required
+def upload_routine():
+    form = RoutineUploadForm()
+
+    departments = Department.query.order_by(
+        Department.department_name
+    ).all()
+
+    semesters = Semester.query.order_by(
+        Semester.id.desc()
+    ).all()
+
+    form.department_id.choices = [
+        (
+            department.id,
+            f"{department.department_code} - "
+            f"{department.department_name}",
+        )
+        for department in departments
+    ]
+
+    form.semester_id.choices = [
+        (
+            semester.id,
+            semester.semester_name,
+        )
+        for semester in semesters
+    ]
+
+    if form.validate_on_submit():
+        routine_file = form.routine_file.data
+
+        original_name = secure_filename(
+            routine_file.filename
+        )
+
+        if not original_name:
+            flash(
+                "Please select a valid file.",
+                "danger",
+            )
+
+            return render_template(
+                "admin/routine_upload.html",
+                form=form,
+            )
+
+        extension = (
+            Path(original_name)
+            .suffix
+            .lower()
+            .lstrip(".")
+        )
+
+        unique_name = (
+            f"{uuid4().hex}_{original_name}"
+        )
+
+        upload_root = (
+            Path(current_app.root_path).parent
+            / "uploads"
+            / "routines"
+        )
+
+        upload_root.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        saved_path = upload_root / unique_name
+
+        routine_file.save(saved_path)
+
+        routine_import = RoutineImport(
+            department_id=form.department_id.data,
+            semester_id=form.semester_id.data,
+            uploaded_by=current_user.id,
+            file_name=unique_name,
+            file_type=extension,
+            parser_name=None,
+            status="uploaded",
+        )
+
+        db.session.add(routine_import)
+        db.session.commit()
+
+        try:
+            parse_result = ParserRouter.parse(
+                saved_path
+            )
+
+            selected_department = db.session.get(
+                Department,
+                form.department_id.data,
+            )
+
+            detected_department = parse_result.get(
+                "department"
+            )
+
+            if selected_department is None:
+                routine_import.status = "failed"
+                db.session.commit()
+
+                flash(
+                    "The selected department was not found.",
+                    "danger",
+                )
+
+                return redirect(
+                    url_for(
+                        "admin.routine_imports"
+                    )
+                )
+
+            selected_department_code = (
+                selected_department
+                .department_code
+                .strip()
+                .upper()
+            )
+
+            detected_department_code = (
+                detected_department.strip().upper()
+                if detected_department
+                else None
+            )
+
+            if (
+                detected_department_code
+                and detected_department_code
+                != selected_department_code
+            ):
+                routine_import.status = "failed"
+                db.session.commit()
+
+                flash(
+                    (
+                        "Department mismatch. "
+                        f"You selected "
+                        f"{selected_department_code}, "
+                        "but the uploaded file appears "
+                        f"to be {detected_department_code}."
+                    ),
+                    "danger",
+                )
+
+                return redirect(
+                    url_for(
+                        "admin.routine_imports"
+                    )
+                )
+
+            parser_name = parse_result[
+                "parser_name"
+            ]
+
+            events = parse_result.get(
+                "events",
+                [],
+            )
+
+            routine_import.parser_name = parser_name
+
+            if not events:
+                routine_import.status = "uploaded"
+                db.session.commit()
+
+                flash(
+                    (
+                        "The file was uploaded and "
+                        "extracted successfully, but a "
+                        "department-specific parser is "
+                        "not available yet."
+                    ),
+                    "info",
+                )
+
+                return redirect(
+                    url_for(
+                        "admin.routine_imports"
+                    )
+                )
+
+            validation_result = (
+                EventValidator.validate(
+                    events
+                )
+            )
+
+            StagingService.save(
+                routine_import_id=(
+                    routine_import.id
+                ),
+                events=events,
+                issues=(
+                    validation_result["issues"]
+                ),
+                parser_name=parser_name,
+            )
+
+            flash(
+                (
+                    "Routine parsed successfully. "
+                    f"{len(events)} events found."
+                ),
+                "success",
+            )
+
+            return redirect(
+                url_for(
+                    "admin.review_routine",
+                    import_id=routine_import.id,
+                )
+            )
+
+        except Exception as error:
+            db.session.rollback()
+
+            routine_import = db.session.get(
+                RoutineImport,
+                routine_import.id,
+            )
+
+            if routine_import is not None:
+                routine_import.status = "failed"
+                db.session.commit()
+
+            current_app.logger.exception(
+                "Routine parsing failed."
+            )
+
+            flash(
+                f"Routine parsing failed: {error}",
+                "danger",
+            )
+
+            return redirect(
+                url_for(
+                    "admin.routine_imports"
+                )
+            )
+
+    return render_template(
+        "admin/routine_upload.html",
+        form=form,
+    )
+
+
+@admin_bp.route("/routines")
+@admin_required
+def routine_imports():
+    imports = RoutineImport.query.order_by(
+        RoutineImport.uploaded_at.desc()
+    ).all()
+
+    return render_template(
+        "admin/routine_imports.html",
+        imports=imports,
+    )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/review"
+)
+@admin_required
+def review_routine(import_id):
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    selected_status = request.args.get(
+        "status",
+        "all",
+    )
+
+    rows_query = StagingRow.query.filter_by(
+        routine_import_id=import_id
+    )
+
+    if selected_status in {
+        "valid",
+        "warning",
+        "invalid",
+    }:
+        rows_query = rows_query.filter_by(
+            status=selected_status
+        )
+
+    staging_rows = rows_query.order_by(
+        StagingRow.day_raw,
+        StagingRow.start_time_raw,
+        StagingRow.batch_raw,
+        StagingRow.section_raw,
+        StagingRow.id,
+    ).all()
+
+    all_rows = StagingRow.query.filter_by(
+        routine_import_id=import_id
+    ).all()
+
+    row_ids = [
+        row.id
+        for row in all_rows
+    ]
+
+    issues_by_row = {}
+
+    if row_ids:
+        validation_issues = (
+            ValidationIssue.query
+            .filter(
+                ValidationIssue
+                .staging_row_id
+                .in_(row_ids)
+            )
+            .order_by(
+                ValidationIssue.id
+            )
+            .all()
+        )
+
+        for issue in validation_issues:
+            issues_by_row.setdefault(
+                issue.staging_row_id,
+                [],
+            ).append(issue)
+
+    counts = {
+        "all": len(all_rows),
+        "valid": sum(
+            row.status == "valid"
+            for row in all_rows
+        ),
+        "warning": sum(
+            row.status == "warning"
+            for row in all_rows
+        ),
+        "invalid": sum(
+            row.status == "invalid"
+            for row in all_rows
+        ),
+    }
+
+    publish_form = PublishRoutineForm()
+
+    return render_template(
+        "admin/routine_review.html",
+        routine_import=routine_import,
+        staging_rows=staging_rows,
+        issues_by_row=issues_by_row,
+        counts=counts,
+        selected_status=selected_status,
+        publish_form=publish_form,
+    )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/publish",
+    methods=["POST"],
+)
+@admin_required
+def publish_routine(import_id):
+    form = PublishRoutineForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The publish request was invalid. "
+            "Please try again.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    if routine_import.status == "published":
+        flash(
+            "This routine has already been published.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    staging_rows = StagingRow.query.filter_by(
+        routine_import_id=import_id
+    ).order_by(
+        StagingRow.id
+    ).all()
+
+    if not staging_rows:
+        flash(
+            "This routine does not contain any rows.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    invalid_rows = [
+        row
+        for row in staging_rows
+        if row.status == "invalid"
+    ]
+  
+
+
+    if invalid_rows:
+        flash(
+            (
+                "The routine cannot be published. "
+                f"{len(invalid_rows)} invalid row(s) "
+                "must be corrected first."
+            ),
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+                status="invalid",
+            )
+        )
+
+
+    department_lookup = (
+        build_department_lookup()
+    )
+
+    course_lookup = build_course_lookup(
+        routine_import.department_id
+    )
+
+    faculty_lookup = build_faculty_lookup(
+        routine_import.department_id
+    )
+
+    classroom_lookup = (
+        build_classroom_lookup()
+    )
+
+    grouped_events = {}
+
+    try:
+        for row in staging_rows:
+            student_department = (
+                department_lookup.get(
+                    normalize_text(
+                        row.student_department_raw
+                    )
+                )
+            )
+
+            if student_department is None:
+                raise ValueError(
+                    "Unknown student department "
+                    f"'{row.student_department_raw}' "
+                    f"in staging row #{row.id}."
+                )
+
+            batch = str(
+                row.batch_raw or ""
+            ).strip()
+
+            if not batch:
+                raise ValueError(
+                    f"Batch is missing in row #{row.id}."
+                )
+
+            start_time = parse_routine_time(
+                row.start_time_raw
+            )
+
+            end_time = parse_routine_time(
+                row.end_time_raw
+            )
+
+            if end_time <= start_time:
+                raise ValueError(
+                    "End time must be later than "
+                    f"start time in row #{row.id}."
+                )
+
+            day_of_week = str(
+                row.day_raw or ""
+            ).strip().title()
+
+            allowed_days = {
+                "Sunday",
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+            }
+
+            if day_of_week not in allowed_days:
+                raise ValueError(
+                    f"Invalid day in row #{row.id}: "
+                    f"{row.day_raw}"
+                )
+
+            class_type = normalize_text(
+                row.class_type_raw
+            ).lower()
+
+            allowed_class_types = {
+                "theory",
+                "lab",
+                "workshop",
+                "acm",
+                "other",
+            }
+
+            if class_type not in allowed_class_types:
+                class_type = "other"
+
+            event_key = (
+                day_of_week,
+                start_time,
+                end_time,
+                normalize_text(
+                    row.course_raw
+                ),
+                normalize_text(
+                    row.faculty_raw
+                ),
+                normalize_text(
+                    row.room_raw
+                ),
+                class_type,
+                normalize_text(
+                    row.source_location
+                ),
+            )
+
+            if event_key not in grouped_events:
+                grouped_events[event_key] = {
+                    "row": row,
+                    "day_of_week": day_of_week,
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "class_type": class_type,
+                    "audiences": set(),
+                }
+
+            grouped_events[
+                event_key
+            ]["audiences"].add(
+                (
+                    student_department.id,
+                    batch,
+                    str(
+                        row.section_raw or ""
+                    ).strip(),
+                )
+            )
+
+        published_event_count = 0
+        published_audience_count = 0
+
+        for event_data in grouped_events.values():
+            source_row = event_data["row"]
+
+            course = course_lookup.get(
+                normalize_text(
+                    source_row.course_raw
+                )
+            )
+
+            faculty = faculty_lookup.get(
+                normalize_text(
+                    source_row.faculty_raw
+                )
+            )
+
+            classroom = classroom_lookup.get(
+                normalize_text(
+                    source_row.room_raw
+                )
+            )
+
+            class_event = ClassEvent(
+                routine_import_id=(
+                    routine_import.id
+                ),
+                semester_id=(
+                    routine_import.semester_id
+                ),
+                source_department_id=(
+                    routine_import.department_id
+                ),
+                course_id=(
+                    course.id
+                    if course
+                    else None
+                ),
+                faculty_id=(
+                    faculty.id
+                    if faculty
+                    else None
+                ),
+                classroom_id=(
+                    classroom.id
+                    if classroom
+                    else None
+                ),
+                day_of_week=(
+                    event_data["day_of_week"]
+                ),
+                start_time=(
+                    event_data["start_time"]
+                ),
+                end_time=(
+                    event_data["end_time"]
+                ),
+                class_type=(
+                    event_data["class_type"]
+                ),
+                course_raw=(
+                    source_row.course_raw
+                ),
+                faculty_raw=(
+                    source_row.faculty_raw
+                ),
+                room_raw=(
+                    source_row.room_raw
+                ),
+                source_location=(
+                    source_row.source_location
+                ),
+            )
+
+            db.session.add(class_event)
+            db.session.flush()
+
+            published_event_count += 1
+
+            for audience in event_data[
+                "audiences"
+            ]:
+                (
+                    student_department_id,
+                    audience_batch,
+                    audience_section,
+                ) = audience
+
+                db.session.add(
+                    ClassEventAudience(
+                        class_event_id=(
+                            class_event.id
+                        ),
+                        student_department_id=(
+                            student_department_id
+                        ),
+                        batch=audience_batch,
+                        section=audience_section,
+                    )
+                )
+
+                published_audience_count += 1
+
+        routine_import.status = "published"
+
+        routine_import.published_at = (
+            datetime.now(timezone.utc)
+        )
+
+        db.session.commit()
+
+    except Exception as error:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Routine publishing failed."
+        )
+
+        flash(
+            f"Routine publishing failed: {error}",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    flash(
+        (
+            "Routine published successfully. "
+            f"{published_event_count} class event(s) "
+            f"and {published_audience_count} "
+            "audience record(s) were created."
+        ),
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "admin.review_routine",
+            import_id=import_id,
+        )
+    )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/rows/"
+    "<int:row_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_staging_row(import_id, row_id):
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    staging_row = db.session.get(
+        StagingRow,
+        row_id,
+    )
+
+    if (
+        staging_row is None
+        or staging_row.routine_import_id
+        != import_id
+    ):
+        abort(404)
+
+    if routine_import.status == "published":
+        flash(
+            "Published routine rows cannot be edited.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    form = StagingRowEditForm()
+
+    if form.validate_on_submit():
+        staging_row.day_raw = (
+            form.day_raw.data.strip()
+        )
+
+        staging_row.start_time_raw = (
+            form.start_time_raw.data.strip()
+        )
+
+        staging_row.end_time_raw = (
+            form.end_time_raw.data.strip()
+        )
+
+        staging_row.student_department_raw = (
+            form.student_department_raw
+            .data
+            .strip()
+        )
+
+        staging_row.batch_raw = (
+            form.batch_raw.data.strip()
+        )
+
+        staging_row.section_raw = (
+            form.section_raw.data.strip()
+            if form.section_raw.data
+            else ""
+        )
+
+        staging_row.course_raw = (
+            form.course_raw.data.strip()
+        )
+
+        staging_row.faculty_raw = (
+            form.faculty_raw.data.strip()
+            if form.faculty_raw.data
+            else ""
+        )
+
+        staging_row.room_raw = (
+            form.room_raw.data.strip()
+            if form.room_raw.data
+            else ""
+        )
+
+        staging_row.class_type_raw = (
+            form.class_type_raw.data.strip()
+        )
+
+        event = {
+            "source_department": (
+                staging_row
+                .source_department_raw
+            ),
+            "day": staging_row.day_raw,
+            "course": staging_row.course_raw,
+            "faculty": (
+                staging_row.faculty_raw
+                or None
+            ),
+            "room": (
+                staging_row.room_raw
+                or None
+            ),
+            "start_time": (
+                staging_row.start_time_raw
+            ),
+            "end_time": (
+                staging_row.end_time_raw
+            ),
+            "class_type": (
+                staging_row.class_type_raw
+            ),
+            "audiences": [
+                {
+                    "department": (
+                        staging_row
+                        .student_department_raw
+                    ),
+                    "batch": (
+                        staging_row.batch_raw
+                    ),
+                    "section": (
+                        staging_row.section_raw
+                        or ""
+                    ),
+                }
+            ],
+        }
+
+        current_issues = (
+            EventValidator.validate_event(
+                event,
+                event_index=1,
+            )
+        )
+
+        ValidationIssue.query.filter_by(
+            staging_row_id=staging_row.id
+        ).delete(
+            synchronize_session=False
+        )
+
+        error_count = sum(
+            issue["severity"] == "error"
+            for issue in current_issues
+        )
+
+        warning_count = sum(
+            issue["severity"] == "warning"
+            for issue in current_issues
+        )
+
+        if error_count:
+            staging_row.status = "invalid"
+            staging_row.confidence_score = (
+                0.0000
+            )
+
+        elif warning_count:
+            staging_row.status = "warning"
+            staging_row.confidence_score = (
+                0.7500
+            )
+
+        else:
+            staging_row.status = "valid"
+            staging_row.confidence_score = (
+                1.0000
+            )
+
+        for issue in current_issues:
+            db.session.add(
+                ValidationIssue(
+                    staging_row_id=(
+                        staging_row.id
+                    ),
+                    issue_type=issue.get(
+                        "field",
+                        "validation",
+                    ),
+                    field_name=issue.get(
+                        "field"
+                    ),
+                    message=issue.get(
+                        "message",
+                        "Validation issue.",
+                    ),
+                    severity=issue.get(
+                        "severity",
+                        "warning",
+                    ),
+                    is_resolved=False,
+                )
+            )
+
+        try:
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+
+            current_app.logger.exception(
+                "Failed to update staging row."
+            )
+
+            flash(
+                (
+                    "The routine row could not "
+                    "be updated."
+                ),
+                "danger",
+            )
+
+            return render_template(
+                "admin/staging_row_edit.html",
+                routine_import=routine_import,
+                row=staging_row,
+                form=form,
+            )
+
+        if error_count:
+            flash(
+                (
+                    "Row saved, but it still "
+                    f"contains {error_count} "
+                    "validation error(s)."
+                ),
+                "danger",
+            )
+
+        elif warning_count:
+            flash(
+                (
+                    "Row saved with "
+                    f"{warning_count} warning(s)."
+                ),
+                "warning",
+            )
+
+        else:
+            flash(
+                (
+                    "Routine row updated "
+                    "and validated."
+                ),
+                "success",
+            )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    if request.method == "GET":
+        form.day_raw.data = (
+            staging_row.day_raw
+        )
+
+        form.start_time_raw.data = (
+            staging_row.start_time_raw
+        )
+
+        form.end_time_raw.data = (
+            staging_row.end_time_raw
+        )
+
+        form.student_department_raw.data = (
+            staging_row
+            .student_department_raw
+        )
+
+        form.batch_raw.data = (
+            staging_row.batch_raw
+        )
+
+        form.section_raw.data = (
+            staging_row.section_raw
+        )
+
+        form.course_raw.data = (
+            staging_row.course_raw
+        )
+
+        form.faculty_raw.data = (
+            staging_row.faculty_raw
+        )
+
+        form.room_raw.data = (
+            staging_row.room_raw
+        )
+
+        form.class_type_raw.data = (
+            staging_row.class_type_raw
+            or "theory"
+        )
+
+    return render_template(
+        "admin/staging_row_edit.html",
+        routine_import=routine_import,
+        row=staging_row,
+        form=form,
+    )

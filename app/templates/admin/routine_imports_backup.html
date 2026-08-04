@@ -1,0 +1,53 @@
+{% extends "layout/base.html" %}
+
+{% block title %}Routine Imports{% endblock %}
+
+{% block content %}
+
+<div class="container mt-4">
+
+    <h3>Uploaded Routines</h3>
+
+    <table class="table table-bordered table-hover">
+
+        <thead>
+
+            <tr>
+
+                <th>ID</th>
+
+                <th>File</th>
+
+                <th>Status</th>
+
+                <th>Uploaded At</th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            {% for item in imports %}
+
+            <tr>
+
+                <td>{{ item.id }}</td>
+
+                <td>{{ item.file_name }}</td>
+
+                <td>{{ item.status }}</td>
+
+                <td>{{ item.uploaded_at }}</td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+{% endblock %}
