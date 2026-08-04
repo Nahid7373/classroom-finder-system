@@ -407,10 +407,253 @@ def routine_imports():
         RoutineImport.uploaded_at.desc()
     ).all()
 
+    reprocess_form = PublishRoutineForm()
+
     return render_template(
         "admin/routine_imports.html",
         imports=imports,
+        reprocess_form=reprocess_form,
     )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/reprocess",
+    methods=["POST"],
+)
+@admin_required
+def reprocess_routine(import_id):
+    form = PublishRoutineForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The reprocess request was invalid. "
+            "Please try again.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.routine_imports")
+        )
+
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    if routine_import.status == "published":
+        flash(
+            "Published routines cannot be reprocessed.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    if routine_import.status == "processing":
+        flash(
+            "This routine is already being processed.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.routine_imports")
+        )
+
+    saved_path = (
+        Path(current_app.root_path).parent
+        / "uploads"
+        / "routines"
+        / routine_import.file_name
+    )
+
+    if not saved_path.is_file():
+        routine_import.status = "failed"
+        db.session.commit()
+
+        flash(
+            "The uploaded routine file could not be found.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.routine_imports")
+        )
+
+    try:
+        routine_import.status = "processing"
+        db.session.commit()
+
+        parse_result = ParserRouter.parse(
+            saved_path
+        )
+
+        selected_department = db.session.get(
+            Department,
+            routine_import.department_id,
+        )
+
+        if selected_department is None:
+            raise ValueError(
+                "The selected department was not found."
+            )
+
+        detected_department = parse_result.get(
+            "department"
+        )
+
+        selected_department_code = (
+            selected_department
+            .department_code
+            .strip()
+            .upper()
+        )
+
+        detected_department_code = (
+            detected_department.strip().upper()
+            if detected_department
+            else None
+        )
+
+        if (
+            detected_department_code
+            and detected_department_code
+            != selected_department_code
+        ):
+            raise ValueError(
+                "Department mismatch. "
+                f"The import is assigned to "
+                f"{selected_department_code}, "
+                "but the file appears to be "
+                f"{detected_department_code}."
+            )
+
+        parser_name = parse_result[
+            "parser_name"
+        ]
+
+        events = parse_result.get(
+            "events",
+            [],
+        )
+
+        validation_result = (
+            EventValidator.validate(events)
+            if events
+            else {"issues": []}
+        )
+
+        existing_row_ids = [
+            row_id
+            for (row_id,) in (
+                db.session.query(
+                    StagingRow.id
+                )
+                .filter(
+                    StagingRow
+                    .routine_import_id
+                    == routine_import.id
+                )
+                .all()
+            )
+        ]
+
+        if existing_row_ids:
+            ValidationIssue.query.filter(
+                ValidationIssue
+                .staging_row_id
+                .in_(existing_row_ids)
+            ).delete(
+                synchronize_session=False
+            )
+
+        StagingRow.query.filter_by(
+            routine_import_id=routine_import.id
+        ).delete(
+            synchronize_session=False
+        )
+
+        db.session.flush()
+
+        routine_import.parser_name = parser_name
+
+        if not events:
+            routine_import.status = "uploaded"
+            db.session.commit()
+
+            flash(
+                "The file was reprocessed, but no "
+                "routine events were found.",
+                "warning",
+            )
+
+            return redirect(
+                url_for("admin.routine_imports")
+            )
+
+        StagingService.save(
+            routine_import_id=(
+                routine_import.id
+            ),
+            events=events,
+            issues=(
+                validation_result["issues"]
+            ),
+            parser_name=parser_name,
+        )
+
+        routine_import = db.session.get(
+            RoutineImport,
+            import_id,
+        )
+
+        routine_import.parser_name = parser_name
+        routine_import.status = "review"
+        db.session.commit()
+
+        flash(
+            "Routine reprocessed successfully. "
+            f"{len(events)} event(s) found.",
+            "success",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    except Exception as error:
+        db.session.rollback()
+
+        routine_import = db.session.get(
+            RoutineImport,
+            import_id,
+        )
+
+        if routine_import is not None:
+            routine_import.status = "failed"
+            db.session.commit()
+
+        current_app.logger.exception(
+            "Routine reprocessing failed."
+        )
+
+        flash(
+            f"Routine reprocessing failed: {error}",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.routine_imports")
+        )
 
 
 @admin_bp.route(

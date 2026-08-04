@@ -6,47 +6,154 @@
 
 <div class="container mt-4">
 
-    <h3>Uploaded Routines</h3>
+    <div class="d-flex justify-content-between align-items-center mb-3">
 
-    <table class="table table-bordered table-hover">
+        <h3 class="mb-0">Uploaded Routines</h3>
 
-        <thead>
+        <a href="{{ url_for('admin.upload_routine') }}" class="btn btn-primary">
+            Upload Routine
+        </a>
 
-            <tr>
+    </div>
 
-                <th>ID</th>
+    <div class="table-responsive">
 
-                <th>File</th>
+        <table class="table table-bordered table-hover align-middle">
 
-                <th>Status</th>
+            <thead>
 
-                <th>Uploaded At</th>
+                <tr>
 
-            </tr>
+                    <th>ID</th>
 
-        </thead>
+                    <th>File</th>
 
-        <tbody>
+                    <th>Status</th>
 
-            {% for item in imports %}
+                    <th>Uploaded At</th>
 
-            <tr>
+                    <th>Actions</th>
 
-                <td>{{ item.id }}</td>
+                </tr>
 
-                <td>{{ item.file_name }}</td>
+            </thead>
 
-                <td>{{ item.status }}</td>
+            <tbody>
 
-                <td>{{ item.uploaded_at }}</td>
+                {% for item in imports %}
 
-            </tr>
+                <tr>
 
-            {% endfor %}
+                    <td>{{ item.id }}</td>
 
-        </tbody>
+                    <td class="text-break">
+                        {{ item.file_name }}
+                    </td>
 
-    </table>
+                    <td>
+
+                        {% if item.status == "published" %}
+
+                        <span class="badge bg-success">
+                            Published
+                        </span>
+
+                        {% elif item.status == "review" %}
+
+                        <span class="badge bg-primary">
+                            Review
+                        </span>
+
+                        {% elif item.status == "processing" %}
+
+                        <span class="badge bg-info text-dark">
+                            Processing
+                        </span>
+
+                        {% elif item.status == "failed" %}
+
+                        <span class="badge bg-danger">
+                            Failed
+                        </span>
+
+                        {% elif item.status == "uploaded" %}
+
+                        <span class="badge bg-secondary">
+                            Uploaded
+                        </span>
+
+                        {% else %}
+
+                        <span class="badge bg-secondary">
+                            {{ item.status }}
+                        </span>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td>{{ item.uploaded_at }}</td>
+
+                    <td>
+
+                        <div class="d-flex flex-wrap gap-2">
+
+                            {% if item.status in ["review", "published"] %}
+
+                            <a href="{{ url_for(
+                                        'admin.review_routine',
+                                        import_id=item.id
+                                    ) }}" class="btn btn-sm btn-outline-primary">
+                                Review
+                            </a>
+
+                            {% endif %}
+
+                            {% if item.status != "published" %}
+
+                            <form method="POST" action="{{ url_for(
+                                        'admin.reprocess_routine',
+                                        import_id=item.id
+                                    ) }}" class="d-inline" onsubmit="return confirm(
+                                        'Reprocess this routine? '
+                                        + 'Existing review rows will '
+                                        + 'be replaced.'
+                                    );">
+
+                                {{ reprocess_form.hidden_tag() }}
+
+                                <button type="submit" class="btn btn-sm btn-warning" {% if item.status=="processing" %}
+                                    disabled {% endif %}>
+                                    Reprocess
+                                </button>
+
+                            </form>
+
+                            {% endif %}
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="5" class="text-center text-muted">
+                        No routine imports found.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
 
 </div>
 

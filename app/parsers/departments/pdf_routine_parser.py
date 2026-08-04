@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,16 @@ class PDFRoutineParser:
         "FRI": "Friday",
         "SATURDAY": "Saturday",
         "SAT": "Saturday",
+    }
+
+    FULL_DAY_NAMES = {
+        "SUNDAY": "Sunday",
+        "MONDAY": "Monday",
+        "TUESDAY": "Tuesday",
+        "WEDNESDAY": "Wednesday",
+        "THURSDAY": "Thursday",
+        "FRIDAY": "Friday",
+        "SATURDAY": "Saturday",
     }
 
     TIME_PATTERN = re.compile(
@@ -171,6 +182,168 @@ class PDFRoutineParser:
                 text,
             ):
                 return day_name
+
+        return None
+
+    @classmethod
+    def detect_day_fragment(
+        cls,
+        value: Any,
+    ) -> str | None:
+        compact_value = cls.compact_letters(
+            value
+        )
+
+        if not compact_value:
+            return None
+
+        exact_day = cls.DAY_ALIASES.get(
+            compact_value
+        )
+
+        if exact_day:
+            return exact_day
+
+        partial_matches = []
+
+        if len(compact_value) >= 2:
+            for full_day, day_name in (
+                cls.FULL_DAY_NAMES.items()
+            ):
+                if (
+                    full_day.startswith(
+                        compact_value
+                    )
+                    or full_day.endswith(
+                        compact_value
+                    )
+                ):
+                    partial_matches.append(
+                        day_name
+                    )
+
+        if len(set(partial_matches)) == 1:
+            return partial_matches[0]
+
+        if len(compact_value) >= 5:
+            fuzzy_matches = []
+
+            for full_day, day_name in (
+                cls.FULL_DAY_NAMES.items()
+            ):
+                similarity = SequenceMatcher(
+                    None,
+                    compact_value,
+                    full_day,
+                ).ratio()
+
+                if similarity >= 0.78:
+                    fuzzy_matches.append(
+                        (
+                            similarity,
+                            day_name,
+                        )
+                    )
+
+            if fuzzy_matches:
+                fuzzy_matches.sort(
+                    reverse=True
+                )
+
+                best_similarity = (
+                    fuzzy_matches[0][0]
+                )
+
+                best_days = {
+                    day_name
+                    for similarity, day_name
+                    in fuzzy_matches
+                    if (
+                        best_similarity
+                        - similarity
+                    ) < 0.05
+                }
+
+                if len(best_days) == 1:
+                    return fuzzy_matches[0][1]
+
+        return None
+
+    @classmethod
+    def detect_day_near_header(
+        cls,
+        table_data: list[list],
+        header_position: int,
+    ) -> str | None:
+        start_position = max(
+            0,
+            header_position - 4,
+        )
+
+        end_position = min(
+            len(table_data),
+            header_position + 8,
+        )
+
+        fragments = []
+
+        for row in table_data[
+            start_position:end_position
+        ]:
+            first_cell = (
+                row[0]
+                if row
+                else ""
+            )
+
+            compact_fragment = (
+                cls.compact_letters(
+                    first_cell
+                )
+            )
+
+            if compact_fragment:
+                fragments.append(
+                    compact_fragment
+                )
+
+            detected_day = (
+                cls.detect_day(first_cell)
+                or cls.detect_day_from_text(
+                    first_cell
+                )
+            )
+
+            if detected_day:
+                return detected_day
+
+        if fragments:
+            combined_fragments = "".join(
+                fragments
+            )
+
+            combined_day = (
+                cls.detect_day_fragment(
+                    combined_fragments
+                )
+            )
+
+            if combined_day:
+                return combined_day
+
+        fragment_days = {
+            detected_day
+            for fragment in fragments
+            for detected_day in [
+                cls.detect_day_fragment(
+                    fragment
+                )
+            ]
+            if detected_day
+        }
+
+        if len(fragment_days) == 1:
+            return next(iter(fragment_days))
 
         return None
 
@@ -408,6 +581,107 @@ class PDFRoutineParser:
         )
 
     @classmethod
+    def get_time_slots(
+        cls,
+        header_row: list,
+    ) -> list[dict]:
+        slots = []
+
+        for column_index, cell in enumerate(
+            header_row
+        ):
+            raw_cell = str(
+                cell or ""
+            )
+
+            if not re.match(
+                r"^\s*\d{1,2}[.:]",
+                raw_cell,
+            ):
+                continue
+
+            candidates = [
+                cls.clean_cell(raw_cell)
+            ]
+
+            if column_index + 1 < len(
+                header_row
+            ):
+                candidates.append(
+                    (
+                        raw_cell
+                        + str(
+                            header_row[
+                                column_index + 1
+                            ]
+                            or ""
+                        )
+                    )
+                )
+
+            if column_index + 2 < len(
+                header_row
+            ):
+                candidates.append(
+                    (
+                        raw_cell
+                        + str(
+                            header_row[
+                                column_index + 1
+                            ]
+                            or ""
+                        )
+                        + str(
+                            header_row[
+                                column_index + 2
+                            ]
+                            or ""
+                        )
+                    )
+                )
+
+            parsed_range = None
+            raw_time = ""
+
+            for candidate in candidates:
+                parsed_range = (
+                    cls.parse_time_range(
+                        candidate
+                    )
+                )
+
+                if parsed_range is not None:
+                    raw_time = (
+                        cls.clean_cell(
+                            candidate
+                        )
+                    )
+                    break
+
+            if parsed_range is None:
+                continue
+
+            slots.append(
+                {
+                    "column_index": (
+                        column_index
+                    ),
+                    "slot_position": len(
+                        slots
+                    ),
+                    "start_time": (
+                        parsed_range[0]
+                    ),
+                    "end_time": (
+                        parsed_range[1]
+                    ),
+                    "raw_time": raw_time,
+                }
+            )
+
+        return slots
+
+    @classmethod
     def is_header_row(
         cls,
         row: list,
@@ -422,12 +696,12 @@ class PDFRoutineParser:
             for cell in cleaned_cells
         )
 
-        has_time = any(
-            cls.parse_time_range(cell) is not None
-            for cell in row
+        return (
+            has_batch
+            and bool(
+                cls.get_time_slots(row)
+            )
         )
-
-        return has_batch and has_time
 
     @classmethod
     def is_blank_row(
@@ -438,33 +712,6 @@ class PDFRoutineParser:
             cls.clean_cell(cell)
             for cell in row
         )
-
-    @classmethod
-    def get_time_slots(
-        cls,
-        header_row: list,
-    ) -> list[dict]:
-        slots = []
-
-        for column_index, cell in enumerate(
-            header_row
-        ):
-            parsed_range = cls.parse_time_range(cell)
-
-            if parsed_range is None:
-                continue
-
-            slots.append(
-                {
-                    "column_index": column_index,
-                    "slot_position": len(slots),
-                    "start_time": parsed_range[0],
-                    "end_time": parsed_range[1],
-                    "raw_time": cls.clean_cell(cell),
-                }
-            )
-
-        return slots
 
     @classmethod
     def detect_class_type(
@@ -1083,10 +1330,11 @@ class PDFRoutineParser:
 
             data_block = []
 
-        for row_index, row in enumerate(
-            table_data,
-            start=1,
+        for row_position, row in enumerate(
+            table_data
         ):
+            row_index = row_position + 1
+
             if not row:
                 continue
 
@@ -1096,7 +1344,11 @@ class PDFRoutineParser:
                 first_cell = row[0] if row else ""
 
                 header_day = (
-                    cls.detect_day(first_cell)
+                    cls.detect_day_near_header(
+                        table_data,
+                        row_position,
+                    )
+                    or cls.detect_day(first_cell)
                     or cls.detect_day_from_text(
                         first_cell
                     )
