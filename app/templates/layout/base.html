@@ -19,65 +19,91 @@
 
 <body class="bg-light">
 
-    <ul class="navbar-nav ms-auto align-items-lg-center">
+    <nav class="navbar navbar-expand-lg bg-white border-bottom">
+        <div class="container">
 
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('main.home') }}">
-                Home
+            <a class="navbar-brand fw-bold" href="{{ url_for('main.home') }}">
+                Classroom Finder
             </a>
-        </li>
 
-        {% if current_user.is_authenticated %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
 
-        {% if current_user.role == "admin" %}
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('admin.dashboard') }}">
-                Dashboard
-            </a>
-        </li>
-        {% elif current_user.role == "teacher" %}
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('teacher.dashboard') }}">
-                Dashboard
-            </a>
-        </li>
-        {% else %}
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('student.dashboard') }}">
-                Dashboard
-            </a>
-        </li>
-        {% endif %}
+            <div class="collapse navbar-collapse" id="mainNavbar">
 
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('auth.profile') }}">
-                Profile
-            </a>
-        </li>
+                <ul class="navbar-nav ms-auto align-items-lg-center">
 
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('auth.logout') }}">
-                Logout
-            </a>
-        </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.home') }}">
+                            Home
+                        </a>
+                    </li>
 
-        {% else %}
+                    {% if current_user.is_authenticated %}
 
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('auth.login') }}">
-                Login
-            </a>
-        </li>
+                    {% if current_user.role == "admin" %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('admin.dashboard') }}">
+                            Dashboard
+                        </a>
+                    </li>
 
-        <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('auth.register') }}">
-                Register
-            </a>
-        </li>
+                    {% elif current_user.role == "teacher" %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('teacher.dashboard') }}">
+                            Dashboard
+                        </a>
+                    </li>
 
-        {% endif %}
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('student.dashboard') }}">
+                            Dashboard
+                        </a>
+                    </li>
 
-    </ul>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('student.classroom_finder') }}">
+                            Classroom Finder
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('auth.profile') }}">
+                            Profile
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('auth.logout') }}">
+                            Logout
+                        </a>
+                    </li>
+
+                    {% else %}
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('auth.login') }}">
+                            Login
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('auth.register') }}">
+                            Register
+                        </a>
+                    </li>
+
+                    {% endif %}
+
+                </ul>
+
+            </div>
+        </div>
+    </nav>
 
     <main class="container py-5">
 
@@ -86,10 +112,11 @@
         %}
         {% for category, message in messages %}
         <div class="alert alert-{{ category }}
-                       alert-dismissible fade show" role="alert">
+                        alert-dismissible fade show" role="alert">
+
             {{ message }}
 
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
         {% endfor %}
         {% endwith %}
