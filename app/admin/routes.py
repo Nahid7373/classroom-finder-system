@@ -743,6 +743,7 @@ def review_routine(import_id):
     }
 
     publish_form = PublishRoutineForm()
+    delete_form = PublishRoutineForm()
 
     return render_template(
         "admin/routine_review.html",
@@ -752,6 +753,7 @@ def review_routine(import_id):
         counts=counts,
         selected_status=selected_status,
         publish_form=publish_form,
+        delete_form=delete_form,
     )
 
 
@@ -1123,6 +1125,119 @@ def publish_routine(import_id):
         url_for(
             "admin.review_routine",
             import_id=import_id,
+        )
+    )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/rows/"
+    "<int:row_id>/delete",
+    methods=["POST"],
+)
+@admin_required
+def delete_staging_row(import_id, row_id):
+    form = PublishRoutineForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The delete request was invalid. "
+            "Please try again.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    staging_row = db.session.get(
+        StagingRow,
+        row_id,
+    )
+
+    if (
+        staging_row is None
+        or staging_row.routine_import_id
+        != import_id
+    ):
+        abort(404)
+
+    if routine_import.status == "published":
+        flash(
+            "Published routine rows cannot be deleted.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    selected_status = request.form.get(
+        "selected_status",
+        "all",
+    )
+
+    if selected_status not in {
+        "all",
+        "valid",
+        "warning",
+        "invalid",
+    }:
+        selected_status = "all"
+
+    try:
+        ValidationIssue.query.filter_by(
+            staging_row_id=staging_row.id
+        ).delete(
+            synchronize_session=False
+        )
+
+        db.session.delete(staging_row)
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to delete staging row."
+        )
+
+        flash(
+            "The routine row could not be deleted.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+                status=selected_status,
+            )
+        )
+
+    flash(
+        f"Routine row #{row_id} deleted successfully.",
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "admin.review_routine",
+            import_id=import_id,
+            status=selected_status,
         )
     )
 

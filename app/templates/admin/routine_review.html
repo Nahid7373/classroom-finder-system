@@ -261,13 +261,32 @@
 
                             <td>
                                 {% if routine_import.status != "published" %}
-                                <a href="{{ url_for(
-                                        'admin.edit_staging_row',
-                                        import_id=routine_import.id,
-                                        row_id=row.id
-                                    ) }}" class="btn btn-sm btn-outline-primary">
-                                    Edit
-                                </a>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a href="{{ url_for(
+                                            'admin.edit_staging_row',
+                                            import_id=routine_import.id,
+                                            row_id=row.id
+                                        ) }}" class="btn btn-sm btn-outline-primary">
+                                        Edit
+                                    </a>
+
+                                    <form method="POST" action="{{ url_for(
+                                            'admin.delete_staging_row',
+                                            import_id=routine_import.id,
+                                            row_id=row.id
+                                        ) }}" class="d-inline" onsubmit="return confirm(
+                                            'Delete routine row #{{ row.id }}? '
+                                            + 'This action cannot be undone.'
+                                        );">
+                                        {{ delete_form.hidden_tag() }}
+
+                                        <input type="hidden" name="selected_status" value="{{ selected_status }}">
+
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
                                 {% else %}
                                 <span class="text-muted">
                                     Locked
