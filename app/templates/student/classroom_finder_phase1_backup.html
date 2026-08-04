@@ -1,0 +1,359 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Classroom Finder | Classroom Finder System
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="fw-bold mb-1">
+            Classroom Finder
+        </h1>
+
+        <p class="text-muted mb-0">
+            Find available rooms and see ongoing classes.
+        </p>
+    </div>
+
+    {% if semester %}
+    <span class="badge bg-primary fs-6">
+        {{ semester.semester_name }}
+    </span>
+    {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <form method="GET" action="{{ url_for('student.classroom_finder') }}" class="row g-3">
+
+            <input type="hidden" name="search" value="1">
+
+            <div class="col-md-4 col-lg-3">
+                <label for="day" class="form-label">
+                    Day
+                </label>
+
+                <select id="day" name="day" class="form-select" required>
+                    <option value="">
+                        Select day
+                    </option>
+
+                    {% for day in days %}
+                    <option value="{{ day }}" {% if selected_day==day %} selected {% endif %}>
+                        {{ day }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-4 col-lg-3">
+                <label for="time" class="form-label">
+                    Time
+                </label>
+
+                <input id="time" type="time" name="time" value="{{ selected_time }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-4 col-lg-3">
+                <label for="room_type" class="form-label">
+                    Room Type
+                </label>
+
+                <select id="room_type" name="room_type" class="form-select">
+                    <option value="">
+                        All room types
+                    </option>
+
+                    <option value="regular" {% if selected_room_type=="regular" %} selected {% endif %}>
+                        Regular
+                    </option>
+
+                    <option value="lab" {% if selected_room_type=="lab" %} selected {% endif %}>
+                        Lab
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-md-4 col-lg-3">
+                <label for="department_id" class="form-label">
+                    Student Department
+                </label>
+
+                <select id="department_id" name="department_id" class="form-select">
+                    <option value="">
+                        All departments
+                    </option>
+
+                    {% for department in departments %}
+                    <option value="{{ department.id }}" {% if selected_department_id==department.id %} selected {% endif
+                        %}>
+                        {{ department.department_code }}
+                        - {{ department.department_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-4 col-lg-3">
+                <label for="batch" class="form-label">
+                    Batch
+                </label>
+
+                <input id="batch" type="text" name="batch" value="{{ selected_batch }}" class="form-control"
+                    placeholder="Example: 58 or 12th">
+            </div>
+
+            <div class="col-md-4 col-lg-3">
+                <label for="section" class="form-label">
+                    Section
+                </label>
+
+                <input id="section" type="text" name="section" value="{{ selected_section }}" class="form-control"
+                    placeholder="Example: A">
+            </div>
+
+            <div class="col-md-8 col-lg-6 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search me-1"></i>
+                    Search
+                </button>
+
+                <a href="{{ url_for('student.classroom_finder') }}" class="btn btn-outline-secondary">
+                    Reset
+                </a>
+            </div>
+
+        </form>
+
+        <div class="small text-muted mt-3">
+            Department, batch and section filter the ongoing-class list.
+            Available-room calculation always considers every published class.
+        </div>
+
+    </div>
+</div>
+
+{% if search_error %}
+<div class="alert alert-danger">
+    {{ search_error }}
+</div>
+{% endif %}
+
+{% if search_submitted and not search_error %}
+
+<div class="row g-3 mb-4">
+
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">
+                    Semester
+                </div>
+
+                <div class="fs-5 fw-bold">
+                    {{ semester.semester_name }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">
+                    Available Rooms
+                </div>
+
+                <div class="fs-3 fw-bold text-success">
+                    {{ available_rooms|length }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">
+                    Occupied Rooms
+                </div>
+
+                <div class="fs-3 fw-bold text-danger">
+                    {{ occupied_room_count }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">
+                    Matching Classes
+                </div>
+
+                <div class="fs-3 fw-bold text-primary">
+                    {{ matching_class_results|length }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+
+    <div class="card-header bg-white py-3">
+        <h4 class="mb-0 text-success">
+            <i class="bi bi-door-open me-2"></i>
+            Available Classrooms
+        </h4>
+    </div>
+
+    <div class="card-body">
+
+        {% if not classrooms %}
+        <div class="alert alert-warning mb-0">
+            No classrooms have been added to the classroom table yet.
+        </div>
+
+        {% elif available_rooms %}
+        <div class="row g-3">
+
+            {% for classroom in available_rooms %}
+            <div class="col-sm-6 col-md-4 col-lg-3">
+
+                <div class="border rounded-3 p-3 h-100 bg-light">
+
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fs-4 fw-bold">
+                                {{ classroom.room_no }}
+                            </div>
+
+                            <div class="text-muted text-capitalize">
+                                {{ classroom.room_type }}
+                            </div>
+                        </div>
+
+                        <span class="badge bg-success">
+                            Free
+                        </span>
+                    </div>
+
+                </div>
+
+            </div>
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+        <div class="alert alert-info mb-0">
+            No available classroom matched the selected room type.
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+
+    <div class="card-header bg-white py-3">
+        <h4 class="mb-0 text-danger">
+            <i class="bi bi-door-closed me-2"></i>
+            Ongoing Classes
+        </h4>
+    </div>
+
+    <div class="card-body p-0">
+
+        {% if matching_class_results %}
+        <div class="table-responsive">
+
+            <table class="table table-hover table-bordered align-middle mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Status</th>
+                        <th>Room</th>
+                        <th>Course</th>
+                        <th>Faculty</th>
+                        <th>Time</th>
+                        <th>Students</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for result in matching_class_results %}
+                    <tr>
+                        <td>
+                            <span class="badge bg-danger">
+                                Occupied
+                            </span>
+                        </td>
+
+                        <td class="fw-bold">
+                            {{ result.room_name }}
+                        </td>
+
+                        <td>
+                            {{ result.event.course_raw or "—" }}
+                        </td>
+
+                        <td>
+                            {{ result.event.faculty_raw or "—" }}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ result.event.start_time.strftime("%I:%M %p") }}
+                            –
+                            {{ result.event.end_time.strftime("%I:%M %p") }}
+                        </td>
+
+                        <td style="min-width: 220px;">
+
+                            {% if result.audiences %}
+
+                            {% for audience in result.audiences %}
+                            <span class="badge text-bg-light border me-1 mb-1">
+                                {{ audience.department_code }}
+                                {{ audience.batch }}
+                                {% if audience.section %}
+                                - {{ audience.section }}
+                                {% endif %}
+                            </span>
+                            {% endfor %}
+
+                            {% else %}
+                            <span class="text-muted">
+                                No audience information
+                            </span>
+                            {% endif %}
+
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+        <div class="p-4 text-muted">
+            No ongoing class matched the selected student filters.
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+
+{% endif %}
+
+{% endblock %}
