@@ -1,0 +1,95 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Profile | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-7">
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-5">
+
+                <div class="text-center mb-4">
+                    <i class="bi bi-person-circle
+                               display-2 text-primary"></i>
+
+                    <h2 class="fw-bold mt-3">
+                        My Profile
+                    </h2>
+                </div>
+
+                <div class="row g-4">
+
+                    <div class="col-md-6">
+                        <label class="text-muted">
+                            Full Name
+                        </label>
+
+                        <p class="fw-semibold fs-5">
+                            {{ current_user.full_name }}
+                        </p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="text-muted">
+                            Email Address
+                        </label>
+
+                        <p class="fw-semibold fs-5">
+                            {{ current_user.email }}
+                        </p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="text-muted">
+                            Role
+                        </label>
+
+                        <p>
+                            <span class="badge bg-primary">
+                                {{ current_user.role|title }}
+                            </span>
+                        </p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="text-muted">
+                            Account Status
+                        </label>
+
+                        <p>
+                            {% if current_user.is_enabled %}
+                            <span class="badge bg-success">
+                                Active
+                            </span>
+                            {% else %}
+                            <span class="badge bg-danger">
+                                Disabled
+                            </span>
+                            {% endif %}
+                        </p>
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <a href="{{ url_for('auth.change_password') }}" class="btn btn-primary">
+                    <i class="bi bi-key"></i>
+                    Change Password
+                </a>
+
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary ms-2">
+                    Back to Dashboard
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

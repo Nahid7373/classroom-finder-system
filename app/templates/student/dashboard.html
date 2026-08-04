@@ -6,32 +6,140 @@ Student Dashboard | Classroom Finder
 
 {% block content %}
 
-<h1 class="fw-bold">
-    Student Dashboard
-</h1>
+<div class="d-flex flex-wrap justify-content-between
+            align-items-start gap-3 mb-4">
 
-<p class="text-muted">
-    Welcome, {{ current_user.full_name }}.
-</p>
+    <div>
+        <h1 class="fw-bold mb-1">
+            Student Dashboard
+        </h1>
 
-<div class="row g-4 mt-3">
+        <p class="text-muted mb-0">
+            Welcome, {{ current_user.full_name }}.
+        </p>
+    </div>
+
+    {% if semester %}
+    <span class="badge bg-primary fs-6">
+        {{ semester.semester_name }}
+    </span>
+    {% endif %}
+</div>
+
+{% if not profile_complete %}
+<div class="alert alert-warning
+            d-flex flex-wrap justify-content-between
+            align-items-center gap-3">
+
+    <div>
+        <strong>
+            Complete your academic profile.
+        </strong>
+
+        Select your department, batch and section
+        to see your personal routine.
+    </div>
+
+    <a href="{{ url_for('auth.profile') }}"
+       class="btn btn-warning">
+        Update Profile
+    </a>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <div class="d-flex flex-wrap
+                    justify-content-between
+                    align-items-center gap-3">
+
+            <div>
+                <div class="text-muted mb-1">
+                    Next Class
+                </div>
+
+                {% if next_class %}
+                <h3 class="fw-bold mb-1">
+                    {{ next_class.event.course_raw or "Untitled Course" }}
+                </h3>
+
+                <div class="text-muted">
+                    {{ next_class.event.day_of_week }}
+                    ·
+                    {{ next_class.event.start_time.strftime("%I:%M %p") }}
+                    –
+                    {{ next_class.event.end_time.strftime("%I:%M %p") }}
+                    ·
+                    Room {{ next_class.room_name }}
+                </div>
+
+                <div class="mt-2">
+                    {% if next_class.is_ongoing %}
+                    <span class="badge bg-success">
+                        Ongoing now
+                    </span>
+
+                    {% elif next_class.minutes_until < 60 %}
+                    <span class="badge bg-primary">
+                        Starts in
+                        {{ next_class.minutes_until }}
+                        minute(s)
+                    </span>
+
+                    {% else %}
+                    <span class="badge text-bg-light border">
+                        {{ next_class.candidate_start.strftime(
+                            "%A, %d %b"
+                        ) }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% else %}
+                <h4 class="mb-1">
+                    No class found
+                </h4>
+
+                <p class="text-muted mb-0">
+                    Check your academic profile or ask the
+                    admin to publish the routine.
+                </p>
+                {% endif %}
+            </div>
+
+            <a href="{{ url_for('student.my_routine') }}"
+               class="btn btn-primary">
+                <i class="bi bi-calendar-week me-1"></i>
+                View Full Routine
+            </a>
+
+        </div>
+
+    </div>
+</div>
+
+<div class="row g-4">
 
     <div class="col-md-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-calendar3 fs-1 text-primary"></i>
+                <i class="bi bi-calendar3
+                           fs-1 text-primary"></i>
 
                 <h4 class="mt-3">
                     My Routine
                 </h4>
 
                 <p class="text-muted">
-                    Your class routine will appear here.
+                    View today's classes and your complete
+                    weekly routine.
                 </p>
 
-                <button class="btn btn-outline-secondary" disabled>
-                    Coming Next
-                </button>
+                <a href="{{ url_for('student.my_routine') }}"
+                   class="btn btn-outline-primary">
+                    Open My Routine
+                </a>
             </div>
         </div>
     </div>
@@ -39,7 +147,8 @@ Student Dashboard | Classroom Finder
     <div class="col-md-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-search fs-1 text-primary"></i>
+                <i class="bi bi-search
+                           fs-1 text-primary"></i>
 
                 <h4 class="mt-3">
                     Search Classroom
@@ -50,7 +159,10 @@ Student Dashboard | Classroom Finder
                     department, batch and section.
                 </p>
 
-                <a href="{{ url_for('student.classroom_finder') }}" class="btn btn-primary">
+                <a href="{{ url_for(
+                        'student.classroom_finder'
+                    ) }}"
+                   class="btn btn-primary">
                     Open Search
                 </a>
             </div>
@@ -60,18 +172,22 @@ Student Dashboard | Classroom Finder
     <div class="col-md-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <i class="bi bi-door-open fs-1 text-primary"></i>
+                <i class="bi bi-door-open
+                           fs-1 text-primary"></i>
 
                 <h4 class="mt-3">
                     Free Classroom
                 </h4>
 
                 <p class="text-muted">
-                    Find classrooms that are free at a
-                    selected day and time.
+                    Find classrooms that remain free for
+                    your required duration.
                 </p>
 
-                <a href="{{ url_for('student.classroom_finder') }}" class="btn btn-success">
+                <a href="{{ url_for(
+                        'student.classroom_finder'
+                    ) }}"
+                   class="btn btn-success">
                     Find Free Room
                 </a>
             </div>

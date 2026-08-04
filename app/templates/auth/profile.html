@@ -7,9 +7,9 @@ Profile | Classroom Finder
 {% block content %}
 
 <div class="row justify-content-center py-4">
-    <div class="col-lg-7">
+    <div class="col-xl-9">
 
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-5">
 
                 <div class="text-center mb-4">
@@ -73,21 +73,161 @@ Profile | Classroom Finder
                         </p>
                     </div>
 
+                    {% if current_user.role == "student" %}
+
+                    <div class="col-md-4">
+                        <label class="text-muted">
+                            Department
+                        </label>
+
+                        <p class="fw-semibold">
+                            {% if department %}
+                                {{ department.department_code }}
+                                - {{ department.department_name }}
+                            {% else %}
+                                Not selected
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="text-muted">
+                            Batch
+                        </label>
+
+                        <p class="fw-semibold">
+                            {{ current_user.batch or "Not set" }}
+                        </p>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="text-muted">
+                            Section
+                        </label>
+
+                        <p class="fw-semibold">
+                            {{ current_user.section or "—" }}
+                        </p>
+                    </div>
+
+                    {% endif %}
+
                 </div>
 
                 <hr class="my-4">
 
-                <a href="{{ url_for('auth.change_password') }}" class="btn btn-primary">
+                <a href="{{ url_for('auth.change_password') }}"
+                   class="btn btn-primary">
                     <i class="bi bi-key"></i>
                     Change Password
                 </a>
 
-                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary ms-2">
+                {% if current_user.role == "admin" %}
+                <a href="{{ url_for('admin.dashboard') }}"
+                   class="btn btn-outline-secondary ms-2">
                     Back to Dashboard
                 </a>
 
+                {% elif current_user.role == "teacher" %}
+                <a href="{{ url_for('teacher.dashboard') }}"
+                   class="btn btn-outline-secondary ms-2">
+                    Back to Dashboard
+                </a>
+
+                {% else %}
+                <a href="{{ url_for('student.dashboard') }}"
+                   class="btn btn-outline-secondary ms-2">
+                    Back to Dashboard
+                </a>
+                {% endif %}
+
             </div>
         </div>
+
+        {% if current_user.role == "student"
+              and academic_form %}
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-5">
+
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <i class="bi bi-mortarboard
+                               fs-1 text-primary"></i>
+
+                    <div>
+                        <h3 class="mb-1">
+                            Academic Profile
+                        </h3>
+
+                        <p class="text-muted mb-0">
+                            These details are used to find
+                            your personal class routine.
+                        </p>
+                    </div>
+                </div>
+
+                <form method="POST">
+
+                    {{ academic_form.hidden_tag() }}
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            {{ academic_form.department_id.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ academic_form.department_id(
+                                class="form-select"
+                            ) }}
+                        </div>
+
+                        <div class="col-md-3">
+                            {{ academic_form.batch.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ academic_form.batch(
+                                class="form-control",
+                                placeholder="Example: 58"
+                            ) }}
+                        </div>
+
+                        <div class="col-md-3">
+                            {{ academic_form.section.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ academic_form.section(
+                                class="form-control",
+                                placeholder="Example: A"
+                            ) }}
+                        </div>
+
+                    </div>
+
+                    <div class="form-text mt-2">
+                        Leave section blank only when your
+                        published routine has no section.
+                    </div>
+
+                    <div class="mt-4">
+                        {{ academic_form.submit(
+                            class="btn btn-success"
+                        ) }}
+
+                        <a href="{{ url_for('student.my_routine') }}"
+                           class="btn btn-outline-primary ms-2">
+                            View My Routine
+                        </a>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+
+        {% endif %}
 
     </div>
 </div>

@@ -14,12 +14,13 @@ from flask_login import (
 )
 
 from app.auth.forms import (
+    AcademicProfileForm,
     ChangePasswordForm,
     LoginForm,
     RegistrationForm,
 )
 from app.extensions import db
-from app.models import User
+from app.models import Department, User
 
 
 auth_bp = Blueprint(
@@ -30,12 +31,41 @@ auth_bp = Blueprint(
 
 def redirect_by_role():
     if current_user.role == "admin":
-        return redirect(url_for("admin.dashboard"))
+        return redirect(
+            url_for("admin.dashboard")
+        )
 
     if current_user.role == "teacher":
-        return redirect(url_for("teacher.dashboard"))
+        return redirect(
+            url_for("teacher.dashboard")
+        )
 
-    return redirect(url_for("student.dashboard"))
+    return redirect(
+        url_for("student.dashboard")
+    )
+
+
+def configure_department_choices(form):
+    departments = (
+        Department.query
+        .order_by(
+            Department.department_name
+        )
+        .all()
+    )
+
+    form.department_id.choices = [
+        (0, "Select department")
+    ] + [
+        (
+            department.id,
+            f"{department.department_code} - "
+            f"{department.department_name}",
+        )
+        for department in departments
+    ]
+
+    return departments
 
 
 @auth_bp.route(
@@ -48,6 +78,8 @@ def register():
 
     form = RegistrationForm()
 
+    configure_department_choices(form)
+
     if form.validate_on_submit():
         email = form.email.data.strip().lower()
 
@@ -57,7 +89,41 @@ def register():
 
         if existing_user:
             flash(
-                "An account already exists with this email.",
+                "An account already exists "
+                "with this email.",
+                "danger",
+            )
+
+            return render_template(
+                "auth/register.html",
+                form=form,
+            )
+
+        is_student = (
+            form.role.data == "student"
+        )
+
+        if (
+            is_student
+            and not form.department_id.data
+        ):
+            flash(
+                "Students must select a department.",
+                "danger",
+            )
+
+            return render_template(
+                "auth/register.html",
+                form=form,
+            )
+
+        student_batch = str(
+            form.batch.data or ""
+        ).strip()
+
+        if is_student and not student_batch:
+            flash(
+                "Students must enter their batch.",
                 "danger",
             )
 
@@ -67,9 +133,28 @@ def register():
             )
 
         user = User(
-            full_name=form.full_name.data.strip(),
+            full_name=(
+                form.full_name.data.strip()
+            ),
             email=email,
             role=form.role.data,
+            department_id=(
+                form.department_id.data
+                if is_student
+                else None
+            ),
+            batch=(
+                student_batch
+                if is_student
+                else None
+            ),
+            section=(
+                str(
+                    form.section.data or ""
+                ).strip()
+                if is_student
+                else None
+            ),
         )
 
         user.set_password(
@@ -80,7 +165,8 @@ def register():
         db.session.commit()
 
         flash(
-            "Your account was created successfully. Please log in.",
+            "Your account was created "
+            "successfully. Please log in.",
             "success",
         )
 
@@ -111,11 +197,15 @@ def login():
             email=email
         ).first()
 
-        if user is None or not user.check_password(
-            form.password.data
+        if (
+            user is None
+            or not user.check_password(
+                form.password.data
+            )
         ):
             flash(
-                "Invalid email address or password.",
+                "Invalid email address "
+                "or password.",
                 "danger",
             )
 
@@ -147,16 +237,25 @@ def login():
 
         next_page = request.args.get("next")
 
-        if next_page and next_page.startswith("/"):
+        if (
+            next_page
+            and next_page.startswith("/")
+        ):
             return redirect(next_page)
 
         if user.role == "admin":
-            return redirect(url_for("admin.dashboard"))
+            return redirect(
+                url_for("admin.dashboard")
+            )
 
         if user.role == "teacher":
-            return redirect(url_for("teacher.dashboard"))
+            return redirect(
+                url_for("teacher.dashboard")
+            )
 
-        return redirect(url_for("student.dashboard"))
+        return redirect(
+            url_for("student.dashboard")
+        )
 
     return render_template(
         "auth/login.html",
@@ -179,11 +278,100 @@ def logout():
     )
 
 
-@auth_bp.route("/profile")
+@auth_bp.route(
+    "/profile",
+    methods=["GET", "POST"],
+)
 @login_required
 def profile():
+    academic_form = None
+    department = None
+
+    if current_user.department_id:
+        department = db.session.get(
+            Department,
+            current_user.department_id,
+        )
+
+    if current_user.role == "student":
+        academic_form = AcademicProfileForm()
+
+        configure_department_choices(
+            academic_form
+        )
+
+        if academic_form.validate_on_submit():
+            if not academic_form.department_id.data:
+                flash(
+                    "Please select your department.",
+                    "danger",
+                )
+
+                return render_template(
+                    "auth/profile.html",
+                    academic_form=academic_form,
+                    department=department,
+                )
+
+            batch = str(
+                academic_form.batch.data or ""
+            ).strip()
+
+            if not batch:
+                flash(
+                    "Please enter your batch.",
+                    "danger",
+                )
+
+                return render_template(
+                    "auth/profile.html",
+                    academic_form=academic_form,
+                    department=department,
+                )
+
+            current_user.department_id = (
+                academic_form
+                .department_id
+                .data
+            )
+
+            current_user.batch = batch
+
+            current_user.section = str(
+                academic_form.section.data
+                or ""
+            ).strip()
+
+            db.session.commit()
+
+            flash(
+                "Your academic profile "
+                "was updated successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("auth.profile")
+            )
+
+        if request.method == "GET":
+            academic_form.department_id.data = (
+                current_user.department_id
+                or 0
+            )
+
+            academic_form.batch.data = (
+                current_user.batch or ""
+            )
+
+            academic_form.section.data = (
+                current_user.section or ""
+            )
+
     return render_template(
-        "auth/profile.html"
+        "auth/profile.html",
+        academic_form=academic_form,
+        department=department,
     )
 
 
@@ -200,7 +388,8 @@ def change_password():
             form.current_password.data
         ):
             flash(
-                "Your current password is incorrect.",
+                "Your current password "
+                "is incorrect.",
                 "danger",
             )
 
@@ -216,7 +405,8 @@ def change_password():
         db.session.commit()
 
         flash(
-            "Your password was changed successfully.",
+            "Your password was changed "
+            "successfully.",
             "success",
         )
 

@@ -12,6 +12,7 @@ from wtforms.validators import (
     Email,
     EqualTo,
     Length,
+    Optional,
 )
 
 
@@ -94,6 +95,28 @@ class RegistrationForm(FlaskForm):
         validators=[DataRequired()],
     )
 
+    department_id = SelectField(
+        "Department",
+        coerce=int,
+        validators=[Optional()],
+    )
+
+    batch = StringField(
+        "Batch",
+        validators=[
+            Optional(),
+            Length(max=50),
+        ],
+    )
+
+    section = StringField(
+        "Section",
+        validators=[
+            Optional(),
+            Length(max=20),
+        ],
+    )
+
     password = PasswordField(
         "Password",
         validators=[
@@ -114,4 +137,31 @@ class RegistrationForm(FlaskForm):
     )
 
     submit = SubmitField("Create Account")
-    
+
+
+class AcademicProfileForm(FlaskForm):
+    department_id = SelectField(
+        "Department",
+        coerce=int,
+        validators=[Optional()],
+    )
+
+    batch = StringField(
+        "Batch",
+        validators=[
+            DataRequired(),
+            Length(max=50),
+        ],
+    )
+
+    section = StringField(
+        "Section",
+        validators=[
+            Optional(),
+            Length(max=20),
+        ],
+    )
+
+    submit = SubmitField(
+        "Save Academic Profile"
+    )

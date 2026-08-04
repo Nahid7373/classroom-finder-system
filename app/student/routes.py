@@ -35,6 +35,11 @@ DAYS = (
 
 DURATION_CHOICES = (30, 60, 90)
 
+DAY_INDEX = {
+    day: index
+    for index, day in enumerate(DAYS)
+}
+
 
 def student_required(view_function):
     @wraps(view_function)
@@ -151,11 +156,343 @@ def event_is_ongoing(event, selected_time):
     )
 
 
+def student_profile_is_complete(user):
+    return bool(
+        user.department_id
+        and str(user.batch or "").strip()
+    )
+
+
+def get_student_routine_data(user):
+    semester = get_search_semester()
+
+    if (
+        semester is None
+        or not student_profile_is_complete(user)
+    ):
+        return semester, []
+
+    query = (
+        ClassEvent.query
+        .join(
+            RoutineImport,
+            RoutineImport.id
+            == ClassEvent.routine_import_id,
+        )
+        .join(
+            ClassEventAudience,
+            ClassEventAudience.class_event_id
+            == ClassEvent.id,
+        )
+        .filter(
+            RoutineImport.status == "published",
+            ClassEvent.semester_id == semester.id,
+            ClassEventAudience.student_department_id
+            == user.department_id,
+            db.func.upper(
+                db.func.trim(
+                    ClassEventAudience.batch
+                )
+            )
+            == normalize_text(user.batch),
+        )
+    )
+
+    user_section = str(
+        user.section or ""
+    ).strip()
+
+    query = query.filter(
+        db.func.upper(
+            db.func.trim(
+                ClassEventAudience.section
+            )
+        )
+        == normalize_text(user_section)
+    )
+
+    events = (
+        query
+        .order_by(
+            ClassEvent.day_of_week,
+            ClassEvent.start_time,
+            ClassEvent.end_time,
+            ClassEvent.course_raw,
+        )
+        .all()
+    )
+
+    classroom_by_id = {
+        classroom.id: classroom
+        for classroom in Classroom.query.all()
+    }
+
+    results = []
+
+    for event in events:
+        classroom = classroom_by_id.get(
+            event.classroom_id
+        )
+
+        results.append(
+            {
+                "event": event,
+                "classroom": classroom,
+                "room_name": (
+                    classroom.room_no
+                    if classroom is not None
+                    else (
+                        str(
+                            event.room_raw or ""
+                        ).strip()
+                        or "Unassigned"
+                    )
+                ),
+            }
+        )
+
+    results.sort(
+        key=lambda result: (
+            DAY_INDEX.get(
+                result["event"].day_of_week,
+                99,
+            ),
+            result["event"].start_time,
+            result["event"].end_time,
+            normalize_text(
+                result["event"].course_raw
+            ),
+        )
+    )
+
+    return semester, results
+
+
+def get_next_class(routine_results, now_value):
+    if not routine_results:
+        return None
+
+    current_day_index = DAY_INDEX.get(
+        now_value.strftime("%A"),
+        0,
+    )
+
+    candidates = []
+
+    for result in routine_results:
+        event = result["event"]
+
+        event_day_index = DAY_INDEX.get(
+            event.day_of_week,
+            0,
+        )
+
+        day_offset = (
+            event_day_index
+            - current_day_index
+        ) % len(DAYS)
+
+        event_date = (
+            now_value.date()
+            + timedelta(days=day_offset)
+        )
+
+        candidate_start = datetime.combine(
+            event_date,
+            event.start_time,
+        )
+
+        candidate_end = datetime.combine(
+            event_date,
+            event.end_time,
+        )
+
+        if (
+            day_offset == 0
+            and candidate_end <= now_value
+        ):
+            candidate_start += timedelta(days=7)
+            candidate_end += timedelta(days=7)
+
+        is_ongoing = (
+            candidate_start <= now_value
+            < candidate_end
+        )
+
+        sort_time = (
+            now_value
+            if is_ongoing
+            else candidate_start
+        )
+
+        minutes_until = max(
+            0,
+            int(
+                (
+                    candidate_start
+                    - now_value
+                ).total_seconds()
+                // 60
+            ),
+        )
+
+        candidate = dict(result)
+
+        candidate.update(
+            {
+                "candidate_start": (
+                    candidate_start
+                ),
+                "candidate_end": candidate_end,
+                "is_ongoing": is_ongoing,
+                "minutes_until": minutes_until,
+                "sort_time": sort_time,
+            }
+        )
+
+        candidates.append(candidate)
+
+    candidates.sort(
+        key=lambda item: (
+            item["sort_time"],
+            item["candidate_end"],
+        )
+    )
+
+    return candidates[0]
+
+
+def build_weekly_groups(
+    routine_results,
+    now_value,
+):
+    today_name = now_value.strftime("%A")
+    current_time = now_value.time()
+
+    groups = []
+
+    for day in DAYS:
+        day_results = []
+
+        for result in routine_results:
+            event = result["event"]
+
+            if event.day_of_week != day:
+                continue
+
+            item = dict(result)
+
+            if day != today_name:
+                item["status"] = "Scheduled"
+                item["badge_class"] = (
+                    "text-bg-light border"
+                )
+
+            elif (
+                event.start_time
+                <= current_time
+                < event.end_time
+            ):
+                item["status"] = "Ongoing"
+                item["badge_class"] = "bg-success"
+
+            elif event.start_time > current_time:
+                item["status"] = "Upcoming"
+                item["badge_class"] = "bg-primary"
+
+            else:
+                item["status"] = "Finished"
+                item["badge_class"] = (
+                    "bg-secondary"
+                )
+
+            day_results.append(item)
+
+        groups.append(
+            {
+                "day": day,
+                "is_today": day == today_name,
+                "results": day_results,
+            }
+        )
+
+    return groups
+
+
 @student_bp.route("/dashboard")
 @student_required
 def dashboard():
+    now_value = datetime.now()
+
+    profile_complete = (
+        student_profile_is_complete(
+            current_user
+        )
+    )
+
+    semester, routine_results = (
+        get_student_routine_data(
+            current_user
+        )
+    )
+
+    next_class = get_next_class(
+        routine_results,
+        now_value,
+    )
+
     return render_template(
-        "student/dashboard.html"
+        "student/dashboard.html",
+        profile_complete=profile_complete,
+        semester=semester,
+        next_class=next_class,
+    )
+
+
+@student_bp.route("/my-routine")
+@student_required
+def my_routine():
+    now_value = datetime.now()
+
+    profile_complete = (
+        student_profile_is_complete(
+            current_user
+        )
+    )
+
+    semester, routine_results = (
+        get_student_routine_data(
+            current_user
+        )
+    )
+
+    weekly_groups = build_weekly_groups(
+        routine_results,
+        now_value,
+    )
+
+    next_class = get_next_class(
+        routine_results,
+        now_value,
+    )
+
+    department = None
+
+    if current_user.department_id:
+        department = db.session.get(
+            Department,
+            current_user.department_id,
+        )
+
+    return render_template(
+        "student/my_routine.html",
+        profile_complete=profile_complete,
+        semester=semester,
+        department=department,
+        weekly_groups=weekly_groups,
+        routine_count=len(routine_results),
+        next_class=next_class,
+        today_name=now_value.strftime("%A"),
     )
 
 
@@ -223,18 +560,45 @@ def classroom_finder():
     if selected_duration not in DURATION_CHOICES:
         selected_duration = 60
 
-    selected_department_id = request.args.get(
-        "department_id",
-        type=int,
-    )
+    if "department_id" in request.args:
+        selected_department_id = request.args.get(
+            "department_id",
+            type=int,
+        )
 
-    selected_batch = str(
-        request.args.get("batch", "")
-    ).strip()
+    elif current_user.role == "student":
+        selected_department_id = (
+            current_user.department_id
+        )
 
-    selected_section = str(
-        request.args.get("section", "")
-    ).strip()
+    else:
+        selected_department_id = None
+
+    if "batch" in request.args:
+        selected_batch = str(
+            request.args.get("batch", "")
+        ).strip()
+
+    elif current_user.role == "student":
+        selected_batch = str(
+            current_user.batch or ""
+        ).strip()
+
+    else:
+        selected_batch = ""
+
+    if "section" in request.args:
+        selected_section = str(
+            request.args.get("section", "")
+        ).strip()
+
+    elif current_user.role == "student":
+        selected_section = str(
+            current_user.section or ""
+        ).strip()
+
+    else:
+        selected_section = ""
 
     selected_room_type = str(
         request.args.get("room_type", "")
