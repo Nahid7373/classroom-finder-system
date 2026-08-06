@@ -71,6 +71,13 @@ class Faculty(db.Model):
         nullable=True,
     )
 
+    pending_teacher_email = db.Column(
+        db.String(150),
+        unique=True,
+        nullable=True,
+        index=True,
+    )
+
     short_name = db.Column(
         db.String(50),
         nullable=False,

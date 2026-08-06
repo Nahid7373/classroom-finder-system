@@ -20,7 +20,7 @@ from app.auth.forms import (
     RegistrationForm,
 )
 from app.extensions import db
-from app.models import Department, User
+from app.models import Department, Faculty, User
 
 
 auth_bp = Blueprint(
@@ -87,6 +87,17 @@ def register():
             email=email
         ).first()
 
+        reserved_faculty = (
+            Faculty.query
+            .filter(
+                db.func.lower(
+                    Faculty.pending_teacher_email
+                )
+                == email
+            )
+            .first()
+        )
+
         if existing_user:
             flash(
                 "An account already exists "
@@ -102,6 +113,26 @@ def register():
         is_student = (
             form.role.data == "student"
         )
+
+        is_teacher = (
+            form.role.data == "teacher"
+        )
+
+        if (
+            reserved_faculty is not None
+            and not is_teacher
+        ):
+            flash(
+                "This email has been reserved by "
+                "an administrator for a teacher "
+                "account. Please register as Teacher.",
+                "danger",
+            )
+
+            return render_template(
+                "auth/register.html",
+                form=form,
+            )
 
         if (
             is_student
@@ -161,14 +192,48 @@ def register():
             form.password.data
         )
 
-        db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.add(user)
+            db.session.flush()
 
-        flash(
-            "Your account was created "
-            "successfully. Please log in.",
-            "success",
-        )
+            automatically_linked = False
+
+            if (
+                is_teacher
+                and reserved_faculty is not None
+            ):
+                reserved_faculty.user_id = user.id
+                reserved_faculty.pending_teacher_email = (
+                    None
+                )
+
+                if not reserved_faculty.full_name:
+                    reserved_faculty.full_name = (
+                        user.full_name
+                    )
+
+                automatically_linked = True
+
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+            raise
+
+        if automatically_linked:
+            flash(
+                "Your teacher account was created "
+                "and automatically linked to your "
+                "faculty routine. Please log in.",
+                "success",
+            )
+
+        else:
+            flash(
+                "Your account was created "
+                "successfully. Please log in.",
+                "success",
+            )
 
         return redirect(
             url_for("auth.login")

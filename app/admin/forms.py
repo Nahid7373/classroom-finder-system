@@ -5,12 +5,14 @@ from flask_wtf.file import (
     FileRequired,
 )
 from wtforms import (
+    EmailField,
     SelectField,
     StringField,
     SubmitField,
 )
 from wtforms.validators import (
     DataRequired,
+    Email,
     Length,
     Optional,
 )
@@ -144,3 +146,61 @@ class DeleteClassroomForm(FlaskForm):
 
 class SyncClassroomsForm(FlaskForm):
     submit = SubmitField("Sync Published Rooms")
+
+class FacultyForm(FlaskForm):
+    department_id = SelectField(
+        "Department",
+        coerce=int,
+        validators=[DataRequired()],
+    )
+
+    short_name = StringField(
+        "Faculty Short Name",
+        validators=[
+            DataRequired(),
+            Length(max=50),
+        ],
+    )
+
+    full_name = StringField(
+        "Faculty Full Name",
+        validators=[
+            Optional(),
+            Length(max=150),
+        ],
+    )
+
+    teacher_email = EmailField(
+        "Teacher Email",
+        validators=[
+            Optional(),
+            Email(),
+            Length(max=150),
+        ],
+    )
+
+    submit = SubmitField("Save Faculty")
+
+
+class FacultyEmailLinkForm(FlaskForm):
+    teacher_email = EmailField(
+        "Teacher Email",
+        validators=[
+            Optional(),
+            Email(),
+            Length(max=150),
+        ],
+    )
+
+    submit = SubmitField("Save Teacher Email")
+
+
+class DeleteFacultyForm(FlaskForm):
+    submit = SubmitField("Delete Faculty")
+
+
+class SyncFacultyForm(FlaskForm):
+    submit = SubmitField(
+        "Sync Published Faculty"
+    )
+

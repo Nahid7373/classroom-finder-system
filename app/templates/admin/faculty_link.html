@@ -1,0 +1,118 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Link Teacher Email | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-7">
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-5">
+
+                <div class="mb-4">
+                    <h1 class="fw-bold mb-1">
+                        Link Teacher Email
+                    </h1>
+
+                    <p class="text-muted mb-0">
+                        Faculty {{ faculty.short_name }}
+                    </p>
+                </div>
+
+                <div class="border rounded-3 p-3 bg-light mb-4">
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="text-muted">
+                                Faculty Short Name
+                            </div>
+
+                            <div class="fw-bold fs-5">
+                                {{ faculty.short_name }}
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="text-muted">
+                                Current Status
+                            </div>
+
+                            {% if current_teacher %}
+                            <span class="badge bg-success">
+                                Linked
+                            </span>
+
+                            {% elif faculty.pending_teacher_email %}
+                            <span class="badge bg-warning text-dark">
+                                Waiting for registration
+                            </span>
+
+                            {% else %}
+                            <span class="badge bg-secondary">
+                                Email missing
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                </div>
+
+                <form method="POST">
+
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-3">
+                        {{ form.teacher_email.label(
+                            class="form-label fw-semibold"
+                        ) }}
+
+                        {{ form.teacher_email(
+                            class="form-control form-control-lg",
+                            placeholder="teacher@example.com"
+                        ) }}
+
+                        {% for error in
+                            form.teacher_email.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="alert alert-info">
+                        If this email already belongs to a
+                        teacher account, it will link now.
+                        Otherwise it will remain reserved
+                        until that teacher registers.
+                    </div>
+
+                    <div class="form-text mb-4">
+                        Leave the email blank and save to
+                        remove the current link or reservation.
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {{ form.submit(
+                            class="btn btn-primary"
+                        ) }}
+
+                        <a href="{{ url_for(
+                                'admin.faculty_members'
+                            ) }}"
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,234 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Faculty Management | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between
+            align-items-start gap-3 mb-4">
+
+    <div>
+        <h1 class="fw-bold mb-1">
+            Faculty Management
+        </h1>
+
+        <p class="text-muted mb-0">
+            Faculty short names are created automatically
+            from published routines. Enter the teacher
+            email now; registration can happen later.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+
+        <form method="POST"
+              action="{{ url_for('admin.sync_faculty') }}">
+
+            {{ sync_form.hidden_tag() }}
+
+            <button type="submit"
+                    class="btn btn-outline-success">
+                <i class="bi bi-arrow-repeat me-1"></i>
+                Refresh Automatic Faculty List
+            </button>
+        </form>
+
+        <a href="{{ url_for('admin.create_faculty') }}"
+           class="btn btn-primary">
+            <i class="bi bi-person-plus me-1"></i>
+            Add Faculty Manually
+        </a>
+
+    </div>
+</div>
+
+<div class="alert alert-info">
+    <strong>Automatic linking:</strong>
+    when a teacher registers using a reserved email,
+    the account is connected to the correct faculty
+    record automatically.
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+
+        <form method="GET"
+              class="row g-2">
+
+            <div class="col-md-9">
+                <input
+                    type="search"
+                    name="q"
+                    value="{{ search_value }}"
+                    class="form-control"
+                    placeholder="Search short name, full name or email"
+                >
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit"
+                        class="btn btn-primary">
+                    Search
+                </button>
+
+                <a href="{{ url_for('admin.faculty_members') }}"
+                   class="btn btn-outline-secondary">
+                    Reset
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+
+        <div class="table-responsive">
+
+            <table class="table table-hover
+                          table-bordered align-middle mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Short Name</th>
+                        <th>Full Name</th>
+                        <th>Department</th>
+                        <th>Teacher Email</th>
+                        <th>Status</th>
+                        <th>Linked Classes</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for faculty in faculty_rows %}
+
+                    {% set department =
+                        department_by_id.get(
+                            faculty.department_id
+                        )
+                    %}
+
+                    {% set teacher =
+                        user_by_id.get(
+                            faculty.user_id
+                        )
+                        if faculty.user_id
+                        else None
+                    %}
+
+                    <tr>
+                        <td class="fw-bold">
+                            {{ faculty.short_name }}
+                        </td>
+
+                        <td>
+                            {{ faculty.full_name or "—" }}
+                        </td>
+
+                        <td>
+                            {% if department %}
+                                {{ department.department_code }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if teacher %}
+                                {{ teacher.email }}
+                            {% elif faculty.pending_teacher_email %}
+                                {{ faculty.pending_teacher_email }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if teacher %}
+                            <span class="badge bg-success">
+                                Linked
+                            </span>
+
+                            {% elif faculty.pending_teacher_email %}
+                            <span class="badge bg-warning text-dark">
+                                Waiting for registration
+                            </span>
+
+                            {% else %}
+                            <span class="badge bg-secondary">
+                                Email missing
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ linked_event_counts.get(
+                                faculty.id,
+                                0
+                            ) }}
+                        </td>
+
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+
+                                <a href="{{ url_for(
+                                        'admin.edit_faculty',
+                                        faculty_id=faculty.id
+                                    ) }}"
+                                   class="btn btn-sm
+                                          btn-outline-primary">
+                                    {% if teacher
+                                          or faculty.pending_teacher_email %}
+                                        Change Email
+                                    {% else %}
+                                        Add Email
+                                    {% endif %}
+                                </a>
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'admin.delete_faculty',
+                                          faculty_id=faculty.id
+                                      ) }}"
+                                      onsubmit="return confirm(
+                                          'Delete faculty {{ faculty.short_name }}?'
+                                      );">
+
+                                    {{ delete_form.hidden_tag() }}
+
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-danger">
+                                        Delete
+                                    </button>
+                                </form>
+
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="7"
+                            class="text-center text-muted py-4">
+                            No faculty records found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}

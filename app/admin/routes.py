@@ -19,10 +19,14 @@ from werkzeug.utils import secure_filename
 from app.admin.forms import (
     ClassroomForm,
     DeleteClassroomForm,
+    DeleteFacultyForm,
+    FacultyEmailLinkForm,
+    FacultyForm,
     PublishRoutineForm,
     RoutineUploadForm,
     StagingRowEditForm,
     SyncClassroomsForm,
+    SyncFacultyForm,
 )
 from app.extensions import db
 from app.models import (
@@ -35,6 +39,7 @@ from app.models import (
     RoutineImport,
     Semester,
     StagingRow,
+    User,
     ValidationIssue,
 )
 from app.parsers.parser_router import ParserRouter
@@ -125,14 +130,163 @@ def build_course_lookup(department_id):
     }
 
 
+def normalize_faculty_short_name(value):
+    normalized_value = normalize_text(value)
+
+    if normalized_value in {
+        "",
+        "-",
+        "—",
+        "N/A",
+        "NA",
+        "NONE",
+        "TBA",
+    }:
+        return ""
+
+    return normalized_value
+
+
 def build_faculty_lookup(department_id):
     faculty_members = Faculty.query.filter_by(
         department_id=department_id
     ).all()
 
     return {
-        normalize_text(member.short_name): member
+        normalize_faculty_short_name(
+            member.short_name
+        ): member
         for member in faculty_members
+        if normalize_faculty_short_name(
+            member.short_name
+        )
+    }
+
+
+def get_or_create_faculty(
+    faculty_value,
+    department_id,
+    faculty_lookup,
+):
+    short_name = (
+        normalize_faculty_short_name(
+            faculty_value
+        )
+    )
+
+    if not short_name:
+        return None, False
+
+    faculty = faculty_lookup.get(
+        short_name
+    )
+
+    if faculty is not None:
+        return faculty, False
+
+    faculty = Faculty(
+        department_id=department_id,
+        user_id=None,
+        short_name=short_name,
+        full_name=None,
+    )
+
+    db.session.add(faculty)
+    db.session.flush()
+
+    faculty_lookup[short_name] = faculty
+
+    return faculty, True
+
+
+def sync_faculty_records_from_published():
+    faculty_rows = Faculty.query.all()
+
+    faculty_lookup_by_department = {}
+
+    for faculty in faculty_rows:
+        short_name = (
+            normalize_faculty_short_name(
+                faculty.short_name
+            )
+        )
+
+        if not short_name:
+            continue
+
+        faculty_lookup_by_department[
+            faculty.department_id
+        ] = faculty_lookup_by_department.get(
+            faculty.department_id,
+            {},
+        )
+
+        faculty_lookup_by_department[
+            faculty.department_id
+        ][short_name] = faculty
+
+    published_events = (
+        ClassEvent.query
+        .join(
+            RoutineImport,
+            RoutineImport.id
+            == ClassEvent.routine_import_id,
+        )
+        .filter(
+            RoutineImport.status
+            == "published",
+            ClassEvent.faculty_raw.isnot(
+                None
+            ),
+            ClassEvent.faculty_raw != "",
+        )
+        .all()
+    )
+
+    created_count = 0
+    linked_count = 0
+    skipped_count = 0
+
+    for event in published_events:
+        department_id = (
+            event.source_department_id
+        )
+
+        department_lookup = (
+            faculty_lookup_by_department
+            .setdefault(
+                department_id,
+                {},
+            )
+        )
+
+        faculty, was_created = (
+            get_or_create_faculty(
+                event.faculty_raw,
+                department_id,
+                department_lookup,
+            )
+        )
+
+        if faculty is None:
+            skipped_count += 1
+            continue
+
+        if was_created:
+            created_count += 1
+
+        if event.faculty_id != faculty.id:
+            event.faculty_id = faculty.id
+            linked_count += 1
+
+        event.faculty_raw = (
+            faculty.short_name
+        )
+
+    return {
+        "created": created_count,
+        "linked": linked_count,
+        "skipped": skipped_count,
     }
 
 
@@ -586,6 +740,583 @@ def sync_classrooms():
 
     return redirect(
         url_for("admin.classrooms")
+    )
+
+
+def configure_faculty_form_choices(form):
+    departments = (
+        Department.query
+        .order_by(
+            Department.department_name
+        )
+        .all()
+    )
+
+    form.department_id.choices = [
+        (
+            department.id,
+            f"{department.department_code} - "
+            f"{department.department_name}",
+        )
+        for department in departments
+    ]
+
+
+def normalize_email(value):
+    return str(value or "").strip().lower()
+
+
+def assign_teacher_email(
+    faculty,
+    email_value,
+):
+    email = normalize_email(email_value)
+
+    if not email:
+        faculty.user_id = None
+        faculty.pending_teacher_email = None
+
+        return {
+            "status": "unlinked",
+            "email": "",
+            "teacher": None,
+        }
+
+    duplicate_pending = (
+        Faculty.query
+        .filter(
+            Faculty.id != faculty.id,
+            db.func.lower(
+                Faculty.pending_teacher_email
+            )
+            == email,
+        )
+        .first()
+    )
+
+    if duplicate_pending is not None:
+        raise ValueError(
+            "This email is already reserved for "
+            f"faculty {duplicate_pending.short_name}."
+        )
+
+    user = (
+        User.query
+        .filter(
+            db.func.lower(User.email)
+            == email
+        )
+        .first()
+    )
+
+    if user is not None:
+        if user.role != "teacher":
+            raise ValueError(
+                "This email belongs to a non-teacher "
+                "account. Use a teacher email."
+            )
+
+        linked_faculty = (
+            Faculty.query
+            .filter(
+                Faculty.id != faculty.id,
+                Faculty.user_id == user.id,
+            )
+            .first()
+        )
+
+        if linked_faculty is not None:
+            raise ValueError(
+                "This teacher account is already linked "
+                f"to faculty {linked_faculty.short_name}."
+            )
+
+        faculty.user_id = user.id
+        faculty.pending_teacher_email = None
+
+        if not faculty.full_name:
+            faculty.full_name = user.full_name
+
+        return {
+            "status": "linked",
+            "email": email,
+            "teacher": user,
+        }
+
+    faculty.user_id = None
+    faculty.pending_teacher_email = email
+
+    return {
+        "status": "pending",
+        "email": email,
+        "teacher": None,
+    }
+
+
+@admin_bp.route("/faculty")
+@admin_required
+def faculty_members():
+    try:
+        sync_result = (
+            sync_faculty_records_from_published()
+        )
+
+        db.session.commit()
+
+        if (
+            sync_result["created"]
+            or sync_result["linked"]
+        ):
+            flash(
+                "Faculty list updated automatically: "
+                f"{sync_result['created']} faculty "
+                "record(s) created and "
+                f"{sync_result['linked']} class "
+                "event(s) linked.",
+                "success",
+            )
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Automatic faculty list update failed."
+        )
+
+        flash(
+            "The faculty list could not be "
+            "updated automatically.",
+            "warning",
+        )
+
+    search_value = str(
+        request.args.get("q", "")
+    ).strip()
+
+    query = Faculty.query
+
+    if search_value:
+        search_pattern = (
+            f"%{search_value}%"
+        )
+
+        query = (
+            query
+            .outerjoin(
+                User,
+                Faculty.user_id == User.id,
+            )
+            .filter(
+                db.or_(
+                    Faculty.short_name.ilike(
+                        search_pattern
+                    ),
+                    Faculty.full_name.ilike(
+                        search_pattern
+                    ),
+                    Faculty
+                    .pending_teacher_email
+                    .ilike(
+                        search_pattern
+                    ),
+                    User.email.ilike(
+                        search_pattern
+                    ),
+                )
+            )
+        )
+
+    faculty_rows = query.order_by(
+        Faculty.short_name
+    ).all()
+
+    department_by_id = {
+        department.id: department
+        for department in Department.query.all()
+    }
+
+    user_by_id = {
+        user.id: user
+        for user in User.query.filter_by(
+            role="teacher"
+        ).all()
+    }
+
+    linked_event_counts = dict(
+        db.session.query(
+            ClassEvent.faculty_id,
+            db.func.count(
+                ClassEvent.id
+            ),
+        )
+        .filter(
+            ClassEvent.faculty_id.isnot(None)
+        )
+        .group_by(
+            ClassEvent.faculty_id
+        )
+        .all()
+    )
+
+    return render_template(
+        "admin/faculty.html",
+        faculty_rows=faculty_rows,
+        department_by_id=department_by_id,
+        user_by_id=user_by_id,
+        linked_event_counts=(
+            linked_event_counts
+        ),
+        search_value=search_value,
+        delete_form=DeleteFacultyForm(),
+        sync_form=SyncFacultyForm(),
+    )
+
+
+@admin_bp.route(
+    "/faculty/create",
+    methods=["GET", "POST"],
+)
+@admin_required
+def create_faculty():
+    form = FacultyForm()
+
+    configure_faculty_form_choices(form)
+
+    if form.validate_on_submit():
+        short_name = normalize_text(
+            form.short_name.data
+        )
+
+        department_id = (
+            form.department_id.data
+        )
+
+        duplicate = (
+            Faculty.query
+            .filter(
+                Faculty.department_id
+                == department_id,
+                db.func.upper(
+                    Faculty.short_name
+                )
+                == short_name,
+            )
+            .first()
+        )
+
+        if duplicate is not None:
+            form.short_name.errors.append(
+                "This faculty short name "
+                "already exists in the "
+                "selected department."
+            )
+
+        else:
+            faculty = Faculty(
+                department_id=department_id,
+                user_id=None,
+                pending_teacher_email=None,
+                short_name=short_name,
+                full_name=(
+                    str(
+                        form.full_name.data
+                        or ""
+                    ).strip()
+                    or None
+                ),
+            )
+
+            db.session.add(faculty)
+            db.session.flush()
+
+            try:
+                link_result = assign_teacher_email(
+                    faculty,
+                    form.teacher_email.data,
+                )
+
+                db.session.commit()
+
+            except ValueError as error:
+                db.session.rollback()
+
+                form.teacher_email.errors.append(
+                    str(error)
+                )
+
+                return render_template(
+                    "admin/faculty_form.html",
+                    form=form,
+                    page_title="Add Faculty Manually",
+                )
+
+            if link_result["status"] == "linked":
+                message = (
+                    f"Faculty {short_name} was created "
+                    "and linked to the existing "
+                    "teacher account."
+                )
+
+            elif link_result["status"] == "pending":
+                message = (
+                    f"Faculty {short_name} was created. "
+                    "The teacher email is reserved and "
+                    "will link automatically after "
+                    "registration."
+                )
+
+            else:
+                message = (
+                    f"Faculty {short_name} "
+                    "was created successfully."
+                )
+
+            flash(
+                message,
+                "success",
+            )
+
+            return redirect(
+                url_for(
+                    "admin.faculty_members"
+                )
+            )
+
+    return render_template(
+        "admin/faculty_form.html",
+        form=form,
+        page_title="Add Faculty Manually",
+    )
+
+
+@admin_bp.route(
+    "/faculty/<int:faculty_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_faculty(faculty_id):
+    faculty = db.session.get(
+        Faculty,
+        faculty_id,
+    )
+
+    if faculty is None:
+        abort(404)
+
+    form = FacultyEmailLinkForm()
+
+    current_teacher = None
+
+    if faculty.user_id:
+        current_teacher = db.session.get(
+            User,
+            faculty.user_id,
+        )
+
+    if form.validate_on_submit():
+        try:
+            link_result = assign_teacher_email(
+                faculty,
+                form.teacher_email.data,
+            )
+
+            db.session.commit()
+
+        except ValueError as error:
+            db.session.rollback()
+
+            form.teacher_email.errors.append(
+                str(error)
+            )
+
+            return render_template(
+                "admin/faculty_link.html",
+                form=form,
+                faculty=faculty,
+                current_teacher=(
+                    current_teacher
+                ),
+            )
+
+        if link_result["status"] == "linked":
+            flash(
+                f"Faculty {faculty.short_name} "
+                "was linked to "
+                f"{link_result['email']}.",
+                "success",
+            )
+
+        elif link_result["status"] == "pending":
+            flash(
+                f"{link_result['email']} is now "
+                "reserved for faculty "
+                f"{faculty.short_name}. The account "
+                "will link automatically when the "
+                "teacher registers.",
+                "success",
+            )
+
+        else:
+            flash(
+                f"Teacher email removed from "
+                f"faculty {faculty.short_name}.",
+                "info",
+            )
+
+        return redirect(
+            url_for(
+                "admin.faculty_members"
+            )
+        )
+
+    if request.method == "GET":
+        form.teacher_email.data = (
+            current_teacher.email
+            if current_teacher is not None
+            else (
+                faculty.pending_teacher_email
+                or ""
+            )
+        )
+
+    return render_template(
+        "admin/faculty_link.html",
+        form=form,
+        faculty=faculty,
+        current_teacher=current_teacher,
+    )
+
+
+@admin_bp.route(
+    "/faculty/<int:faculty_id>/delete",
+    methods=["POST"],
+)
+@admin_required
+def delete_faculty(faculty_id):
+    form = DeleteFacultyForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The delete request was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.faculty_members"
+            )
+        )
+
+    faculty = db.session.get(
+        Faculty,
+        faculty_id,
+    )
+
+    if faculty is None:
+        abort(404)
+
+    linked_event_count = (
+        ClassEvent.query
+        .filter_by(
+            faculty_id=faculty.id
+        )
+        .count()
+    )
+
+    if linked_event_count:
+        flash(
+            f"Faculty {faculty.short_name} "
+            "cannot be deleted because it "
+            f"is linked to {linked_event_count} "
+            "class event(s).",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.faculty_members"
+            )
+        )
+
+    short_name = faculty.short_name
+
+    db.session.delete(faculty)
+    db.session.commit()
+
+    flash(
+        f"Faculty {short_name} "
+        "deleted successfully.",
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "admin.faculty_members"
+        )
+    )
+
+
+@admin_bp.route(
+    "/faculty/sync",
+    methods=["POST"],
+)
+@admin_required
+def sync_faculty():
+    form = SyncFacultyForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The synchronization request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.faculty_members"
+            )
+        )
+
+    try:
+        sync_result = (
+            sync_faculty_records_from_published()
+        )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Faculty synchronization failed."
+        )
+
+        flash(
+            "Faculty synchronization failed.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.faculty_members"
+            )
+        )
+
+    flash(
+        "Faculty synchronization completed: "
+        f"{sync_result['created']} faculty "
+        "record(s) created, "
+        f"{sync_result['linked']} class "
+        "event(s) linked and "
+        f"{sync_result['skipped']} empty or "
+        "placeholder faculty value(s) skipped.",
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "admin.faculty_members"
+        )
     )
 
 
@@ -1300,6 +2031,8 @@ def publish_routine(import_id):
         routine_import.department_id
     )
 
+    created_faculty_count = 0
+
     classroom_lookup = (
         build_classroom_lookup()
     )
@@ -1434,11 +2167,16 @@ def publish_routine(import_id):
                 )
             )
 
-            faculty = faculty_lookup.get(
-                normalize_text(
-                    source_row.faculty_raw
+            faculty, faculty_created = (
+                get_or_create_faculty(
+                    source_row.faculty_raw,
+                    routine_import.department_id,
+                    faculty_lookup,
                 )
             )
+
+            if faculty_created:
+                created_faculty_count += 1
 
             classroom = get_or_create_classroom(
                 source_row.room_raw,
@@ -1492,7 +2230,9 @@ def publish_routine(import_id):
                     source_row.course_raw
                 ),
                 faculty_raw=(
-                    source_row.faculty_raw
+                    faculty.short_name
+                    if faculty
+                    else source_row.faculty_raw
                 ),
                 room_raw=normalized_room,
                 source_location=(
@@ -1559,9 +2299,11 @@ def publish_routine(import_id):
     flash(
         (
             "Routine published successfully. "
-            f"{published_event_count} class event(s) "
-            f"and {published_audience_count} "
-            "audience record(s) were created."
+            f"{published_event_count} class event(s), "
+            f"{published_audience_count} audience "
+            "record(s) and "
+            f"{created_faculty_count} new faculty "
+            "record(s) were created."
         ),
         "success",
     )
