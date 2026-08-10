@@ -1,0 +1,313 @@
+{% extends "layout/base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Routine Review</h2>
+
+            <p class="text-muted mb-0">
+                Import #{{ routine_import.id }}
+                · {{ routine_import.file_name }}
+            </p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            {% if routine_import.status == "published" %}
+            <span class="badge bg-success fs-6">
+                Published
+            </span>
+            {% else %}
+            <span class="badge bg-warning text-dark fs-6">
+                {{ routine_import.status|title }}
+            </span>
+
+            <form method="POST" action="{{ url_for(
+                        'admin.publish_routine',
+                        import_id=routine_import.id
+                    ) }}" onsubmit="return confirm(
+                        'Publish this routine? This will create the live class schedule.'
+                    );">
+                {{ publish_form.hidden_tag() }}
+
+                <button type="submit" class="btn btn-success" {% if counts.invalid> 0 %}
+                    disabled
+                    {% endif %}
+                    >
+                    Publish Routine
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if counts.invalid > 0 %}
+    <div class="alert alert-danger">
+        This routine cannot be published until
+        {{ counts.invalid }} invalid row(s) are corrected.
+    </div>
+
+    {% elif routine_import.status != "published"
+    and counts.warning > 0 %}
+    <div class="alert alert-warning">
+        This routine contains {{ counts.warning }}
+        warning row(s). Publishing is allowed,
+        but review them first.
+    </div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        All Rows
+                    </div>
+
+                    <div class="fs-3 fw-bold">
+                        {{ counts.all }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Valid
+                    </div>
+
+                    <div class="fs-3 fw-bold text-success">
+                        {{ counts.valid }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Warnings
+                    </div>
+
+                    <div class="fs-3 fw-bold text-warning">
+                        {{ counts.warning }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Invalid
+                    </div>
+
+                    <div class="fs-3 fw-bold text-danger">
+                        {{ counts.invalid }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for status_key, status_label in [
+        ("all", "All"),
+        ("valid", "Valid"),
+        ("warning", "Warnings"),
+        ("invalid", "Invalid")
+        ] %}
+        <a href="{{ url_for(
+                'admin.review_routine',
+                import_id=routine_import.id,
+                status=status_key
+            ) }}" class="btn
+            {% if selected_status == status_key %}
+                btn-primary
+            {% else %}
+                btn-outline-primary
+            {% endif %}">
+            {{ status_label }}
+        </a>
+        {% endfor %}
+
+        <a href="{{ url_for(
+                'admin.routine_imports'
+            ) }}" class="btn btn-outline-secondary ms-auto">
+            Back to Imports
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Status</th>
+                            <th>Day</th>
+                            <th>Time</th>
+                            <th>Department</th>
+                            <th>Batch</th>
+                            <th>Section</th>
+                            <th>Course</th>
+                            <th>Faculty</th>
+                            <th>Room</th>
+                            <th>Type</th>
+                            <th>Issues</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for row in staging_rows %}
+                        <tr>
+                            <td>
+                                {{ row.id }}
+                            </td>
+
+                            <td>
+                                {% if row.status == "valid" %}
+                                <span class="badge bg-success">
+                                    Valid
+                                </span>
+
+                                {% elif row.status == "warning" %}
+                                <span class="badge bg-warning text-dark">
+                                    Warning
+                                </span>
+
+                                {% else %}
+                                <span class="badge bg-danger">
+                                    Invalid
+                                </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ row.day_raw or "—" }}
+                            </td>
+
+                            <td class="text-nowrap">
+                                {{ row.start_time_raw or "—" }}
+                                –
+                                {{ row.end_time_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{
+                                row.student_department_raw
+                                or "—"
+                                }}
+                            </td>
+
+                            <td>
+                                {{ row.batch_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{ row.section_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{ row.course_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{ row.faculty_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{ row.room_raw or "—" }}
+                            </td>
+
+                            <td>
+                                {{ row.class_type_raw or "—" }}
+                            </td>
+
+                            <td style="min-width: 240px;">
+                                {% set row_issues =
+                                issues_by_row.get(
+                                row.id,
+                                []
+                                )
+                                %}
+
+                                {% if row_issues %}
+                                <ul class="mb-0 ps-3">
+                                    {% for issue in row_issues %}
+                                    <li class="
+                                            {% if issue.severity == 'error' %}
+                                                text-danger
+                                            {% else %}
+                                                text-warning
+                                            {% endif %}">
+                                        {{ issue.message }}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <span class="text-muted">
+                                    No issues
+                                </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if routine_import.status != "published" %}
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a href="{{ url_for(
+                                            'admin.edit_staging_row',
+                                            import_id=routine_import.id,
+                                            row_id=row.id
+                                        ) }}" class="btn btn-sm btn-outline-primary">
+                                        Edit
+                                    </a>
+
+                                    <form method="POST" action="{{ url_for(
+                                            'admin.delete_staging_row',
+                                            import_id=routine_import.id,
+                                            row_id=row.id
+                                        ) }}" class="d-inline" onsubmit="return confirm(
+                                            'Delete routine row #{{ row.id }}? '
+                                            + 'This action cannot be undone.'
+                                        );">
+                                        {{ delete_form.hidden_tag() }}
+
+                                        <input type="hidden" name="selected_status" value="{{ selected_status }}">
+
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                                {% else %}
+                                <span class="text-muted">
+                                    Locked
+                                </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="13" class="text-center py-4 text-muted">
+                                No routine rows found
+                                for this filter.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

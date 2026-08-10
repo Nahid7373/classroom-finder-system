@@ -1,0 +1,153 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Admin Dashboard | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <span class="badge bg-primary-subtle text-primary mb-2">Administrator</span>
+        <h1 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}</h1>
+        <p class="text-muted mb-0">
+            Manage routines and classrooms from one place.
+        </p>
+    </div>
+
+    <a href="{{ url_for('admin.upload_routine') }}" class="btn btn-primary">
+        <i class="bi bi-upload me-1"></i>
+        Upload Routine
+    </a>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4 d-flex justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Departments</p>
+                    <h3 class="fw-bold mb-0">{{ counts.departments }}</h3>
+                </div>
+                <i class="bi bi-building fs-1 text-primary"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4 d-flex justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Teachers</p>
+                    <h3 class="fw-bold mb-0">{{ counts.teachers }}</h3>
+                </div>
+                <i class="bi bi-person-workspace fs-1 text-primary"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4 d-flex justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Classrooms</p>
+                    <h3 class="fw-bold mb-0">{{ counts.classrooms }}</h3>
+                </div>
+                <i class="bi bi-door-open fs-1 text-success"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4 d-flex justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Active Semester</p>
+                    <h5 class="fw-bold mb-0">
+                        {{ active_semester.semester_name if active_semester else "Not set" }}
+                    </h5>
+                </div>
+                <i class="bi bi-calendar-check fs-1 text-primary"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="fw-bold mb-4">Management Modules</h2>
+
+<div class="row g-4">
+    <div class="col-md-6 col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <i class="bi bi-door-open fs-1 text-success"></i>
+                <h4 class="mt-3">Classrooms</h4>
+                <p class="text-muted">
+                    Add, edit, search, synchronize and safely delete rooms.
+                </p>
+                <a href="{{ url_for('admin.classrooms') }}"
+                   class="btn btn-success">
+                    Manage Classrooms
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <i class="bi bi-upload fs-1 text-primary"></i>
+                <h4 class="mt-3">Routine Imports</h4>
+                <p class="text-muted">
+                    Upload, review, reprocess and publish department routines.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('admin.upload_routine') }}"
+                       class="btn btn-primary">Upload</a>
+                    <a href="{{ url_for('admin.routine_imports') }}"
+                       class="btn btn-outline-primary">View Imports</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <i class="bi bi-check2-circle fs-1 text-primary"></i>
+                <h4 class="mt-3">Published Routines</h4>
+                <p class="text-muted">
+                    {{ counts.published_routines }} routine import(s) are currently published.
+                </p>
+                <a href="{{ url_for('admin.routine_imports') }}"
+                   class="btn btn-outline-primary">
+                    Review Routine Status
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <i class="bi bi-person-badge
+                          fs-1 text-primary"></i>
+
+                <h4 class="mt-3">
+                    Faculty & Teacher Linking
+                </h4>
+
+                <p class="text-muted">
+                    Create faculty records, connect teacher
+                    accounts and synchronize published classes.
+                </p>
+
+                <a href="{{ url_for('admin.faculty_members') }}"
+                   class="btn btn-primary">
+                    Manage Faculty
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

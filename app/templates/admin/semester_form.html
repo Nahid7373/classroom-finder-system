@@ -1,0 +1,82 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+{{ page_title }} | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-4">
+            <div>
+                <h1 class="fw-bold mb-1">
+                    {{ page_title }}
+                </h1>
+                <p class="text-muted mb-0">
+                    Only one semester can be active at a time.
+                </p>
+            </div>
+
+            <a href="{{ url_for('admin.semesters') }}"
+               class="btn btn-outline-secondary">
+                Back
+            </a>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4 p-md-5">
+
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-4">
+                        {{ form.semester_name.label(
+                            class="form-label fw-semibold"
+                        ) }}
+
+                        {{ form.semester_name(
+                            class="form-control",
+                            placeholder="Example: Summer 2026"
+                        ) }}
+
+                        {% for error in form.semester_name.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        {{ form.make_active(
+                            class="form-check-input",
+                            role="switch"
+                        ) }}
+
+                        {{ form.make_active.label(
+                            class="form-check-label fw-semibold"
+                        ) }}
+
+                        <div class="form-text">
+                            Selecting this will automatically
+                            deactivate the previous active semester.
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {{ form.submit(class="btn btn-primary") }}
+                        <a href="{{ url_for('admin.semesters') }}"
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

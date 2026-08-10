@@ -45,22 +45,51 @@ def redirect_by_role():
     )
 
 
-def configure_department_choices(form):
+def configure_department_choices(
+    form,
+    include_department_id=None,
+):
     departments = (
         Department.query
+        .filter_by(is_active=True)
         .order_by(
             Department.department_name
         )
         .all()
     )
 
+    if include_department_id:
+        current_department = db.session.get(
+            Department,
+            include_department_id,
+        )
+
+        if (
+            current_department is not None
+            and all(
+                department.id
+                != current_department.id
+                for department in departments
+            )
+        ):
+            departments.append(
+                current_department
+            )
+
     form.department_id.choices = [
         (0, "Select department")
     ] + [
         (
             department.id,
-            f"{department.department_code} - "
-            f"{department.department_name}",
+            (
+                f"{department.department_code} - "
+                f"{department.department_name}"
+                + (
+                    ""
+                    if department.is_active
+                    else " (Inactive)"
+                )
+            ),
         )
         for department in departments
     ]
@@ -362,7 +391,10 @@ def profile():
         academic_form = AcademicProfileForm()
 
         configure_department_choices(
-            academic_form
+            academic_form,
+            include_department_id=(
+                current_user.department_id
+            ),
         )
 
         if academic_form.validate_on_submit():

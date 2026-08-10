@@ -27,6 +27,15 @@ from app.admin.forms import (
     StagingRowEditForm,
     SyncClassroomsForm,
     SyncFacultyForm,
+    ToggleUserStatusForm,
+    UnpublishRoutineForm,
+    AdminUserForm,
+    DeleteDepartmentForm,
+    DeleteSemesterForm,
+    DepartmentForm,
+    SemesterForm,
+    SetActiveSemesterForm,
+    ToggleDepartmentStatusForm,
 )
 from app.extensions import db
 from app.models import (
@@ -374,6 +383,7 @@ def dashboard():
     )
 
     counts = {
+        "users": User.query.count(),
         "departments": Department.query.count(),
         "teachers": Faculty.query.count(),
         "classrooms": Classroom.query.count(),
@@ -388,6 +398,1270 @@ def dashboard():
         "dashboard/dashboard.html",
         counts=counts,
         active_semester=active_semester,
+    )
+
+
+def normalize_department_code(value):
+    return " ".join(
+        str(value or "").strip().upper().split()
+    )
+
+
+@admin_bp.route("/departments")
+@admin_required
+def departments():
+    search_value = str(
+        request.args.get("q", "")
+    ).strip()
+
+    selected_status = str(
+        request.args.get("status", "all")
+    ).strip().lower()
+
+    query = Department.query
+
+    if search_value:
+        pattern = f"%{search_value}%"
+
+        query = query.filter(
+            db.or_(
+                Department.department_code.ilike(
+                    pattern
+                ),
+                Department.department_name.ilike(
+                    pattern
+                ),
+            )
+        )
+
+    if selected_status == "active":
+        query = query.filter(
+            Department.is_active.is_(True)
+        )
+
+    elif selected_status == "inactive":
+        query = query.filter(
+            Department.is_active.is_(False)
+        )
+
+    department_rows = (
+        query
+        .order_by(
+            Department.department_code
+        )
+        .all()
+    )
+
+    reference_counts = {}
+
+    for department in department_rows:
+        reference_counts[department.id] = {
+            "users": User.query.filter_by(
+                department_id=department.id
+            ).count(),
+            "faculty": Faculty.query.filter_by(
+                department_id=department.id
+            ).count(),
+            "courses": Course.query.filter_by(
+                department_id=department.id
+            ).count(),
+            "imports": RoutineImport.query.filter_by(
+                department_id=department.id
+            ).count(),
+            "events": ClassEvent.query.filter_by(
+                source_department_id=department.id
+            ).count(),
+            "audiences": (
+                ClassEventAudience.query
+                .filter_by(
+                    student_department_id=department.id
+                )
+                .count()
+            ),
+        }
+
+    counts = {
+        "all": Department.query.count(),
+        "active": Department.query.filter_by(
+            is_active=True
+        ).count(),
+        "inactive": Department.query.filter_by(
+            is_active=False
+        ).count(),
+    }
+
+    return render_template(
+        "admin/departments.html",
+        department_rows=department_rows,
+        reference_counts=reference_counts,
+        counts=counts,
+        search_value=search_value,
+        selected_status=selected_status,
+        toggle_form=ToggleDepartmentStatusForm(),
+        delete_form=DeleteDepartmentForm(),
+    )
+
+
+@admin_bp.route(
+    "/departments/create",
+    methods=["GET", "POST"],
+)
+@admin_required
+def create_department():
+    form = DepartmentForm()
+
+    if form.validate_on_submit():
+        department_code = (
+            normalize_department_code(
+                form.department_code.data
+            )
+        )
+
+        department_name = " ".join(
+            str(
+                form.department_name.data
+                or ""
+            ).strip().split()
+        )
+
+        duplicate_code = (
+            Department.query
+            .filter(
+                db.func.upper(
+                    Department.department_code
+                )
+                == department_code
+            )
+            .first()
+        )
+
+        if duplicate_code is not None:
+            form.department_code.errors.append(
+                "This department code already exists."
+            )
+
+        else:
+            department = Department(
+                department_code=department_code,
+                department_name=department_name,
+                is_active=True,
+            )
+
+            db.session.add(department)
+            db.session.commit()
+
+            flash(
+                f"Department {department_code} "
+                "created successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.departments")
+            )
+
+    return render_template(
+        "admin/department_form.html",
+        form=form,
+        page_title="Add Department",
+        department=None,
+    )
+
+
+@admin_bp.route(
+    "/departments/<int:department_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_department(department_id):
+    department = db.session.get(
+        Department,
+        department_id,
+    )
+
+    if department is None:
+        abort(404)
+
+    form = DepartmentForm()
+
+    if form.validate_on_submit():
+        department_code = (
+            normalize_department_code(
+                form.department_code.data
+            )
+        )
+
+        department_name = " ".join(
+            str(
+                form.department_name.data
+                or ""
+            ).strip().split()
+        )
+
+        duplicate_code = (
+            Department.query
+            .filter(
+                db.func.upper(
+                    Department.department_code
+                )
+                == department_code,
+                Department.id != department.id,
+            )
+            .first()
+        )
+
+        if duplicate_code is not None:
+            form.department_code.errors.append(
+                "Another department already "
+                "uses this code."
+            )
+
+        else:
+            department.department_code = (
+                department_code
+            )
+            department.department_name = (
+                department_name
+            )
+
+            db.session.commit()
+
+            flash(
+                f"Department {department_code} "
+                "updated successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.departments")
+            )
+
+    elif request.method == "GET":
+        form.department_code.data = (
+            department.department_code
+        )
+        form.department_name.data = (
+            department.department_name
+        )
+
+    return render_template(
+        "admin/department_form.html",
+        form=form,
+        page_title="Edit Department",
+        department=department,
+    )
+
+
+@admin_bp.route(
+    "/departments/<int:department_id>/toggle-status",
+    methods=["POST"],
+)
+@admin_required
+def toggle_department_status(department_id):
+    form = ToggleDepartmentStatusForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The department status request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.departments")
+        )
+
+    department = db.session.get(
+        Department,
+        department_id,
+    )
+
+    if department is None:
+        abort(404)
+
+    department.is_active = (
+        not department.is_active
+    )
+
+    db.session.commit()
+
+    flash(
+        f"{department.department_code} is now "
+        f"{'active' if department.is_active else 'inactive'}.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.departments")
+    )
+
+
+@admin_bp.route(
+    "/departments/<int:department_id>/delete",
+    methods=["POST"],
+)
+@admin_required
+def delete_department(department_id):
+    form = DeleteDepartmentForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The department delete request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.departments")
+        )
+
+    department = db.session.get(
+        Department,
+        department_id,
+    )
+
+    if department is None:
+        abort(404)
+
+    references = {
+        "user": User.query.filter_by(
+            department_id=department.id
+        ).count(),
+        "faculty": Faculty.query.filter_by(
+            department_id=department.id
+        ).count(),
+        "course": Course.query.filter_by(
+            department_id=department.id
+        ).count(),
+        "routine import": RoutineImport.query.filter_by(
+            department_id=department.id
+        ).count(),
+        "class event": ClassEvent.query.filter_by(
+            source_department_id=department.id
+        ).count(),
+        "class audience": (
+            ClassEventAudience.query
+            .filter_by(
+                student_department_id=department.id
+            )
+            .count()
+        ),
+    }
+
+    used_references = [
+        f"{count} {label}(s)"
+        for label, count in references.items()
+        if count
+    ]
+
+    if used_references:
+        flash(
+            f"{department.department_code} cannot "
+            "be deleted because it is used by "
+            + ", ".join(used_references)
+            + ". Disable it instead.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.departments")
+        )
+
+    department_code = (
+        department.department_code
+    )
+
+    db.session.delete(department)
+    db.session.commit()
+
+    flash(
+        f"Department {department_code} "
+        "deleted successfully.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.departments")
+    )
+
+
+@admin_bp.route("/semesters")
+@admin_required
+def semesters():
+    search_value = str(
+        request.args.get("q", "")
+    ).strip()
+
+    query = Semester.query
+
+    if search_value:
+        query = query.filter(
+            Semester.semester_name.ilike(
+                f"%{search_value}%"
+            )
+        )
+
+    semester_rows = (
+        query
+        .order_by(
+            Semester.is_active.desc(),
+            Semester.id.desc(),
+        )
+        .all()
+    )
+
+    import_counts = dict(
+        db.session.query(
+            RoutineImport.semester_id,
+            db.func.count(RoutineImport.id),
+        )
+        .group_by(
+            RoutineImport.semester_id
+        )
+        .all()
+    )
+
+    event_counts = dict(
+        db.session.query(
+            ClassEvent.semester_id,
+            db.func.count(ClassEvent.id),
+        )
+        .group_by(
+            ClassEvent.semester_id
+        )
+        .all()
+    )
+
+    active_semester = (
+        Semester.query
+        .filter_by(is_active=True)
+        .order_by(Semester.id.desc())
+        .first()
+    )
+
+    return render_template(
+        "admin/semesters.html",
+        semester_rows=semester_rows,
+        import_counts=import_counts,
+        event_counts=event_counts,
+        active_semester=active_semester,
+        search_value=search_value,
+        set_active_form=SetActiveSemesterForm(),
+        delete_form=DeleteSemesterForm(),
+    )
+
+
+def set_only_active_semester(semester):
+    Semester.query.filter(
+        Semester.id != semester.id
+    ).update(
+        {
+            Semester.is_active: False
+        },
+        synchronize_session=False,
+    )
+
+    semester.is_active = True
+
+
+@admin_bp.route(
+    "/semesters/create",
+    methods=["GET", "POST"],
+)
+@admin_required
+def create_semester():
+    form = SemesterForm()
+
+    if form.validate_on_submit():
+        semester_name = " ".join(
+            str(
+                form.semester_name.data
+                or ""
+            ).strip().split()
+        )
+
+        duplicate = (
+            Semester.query
+            .filter(
+                db.func.lower(
+                    Semester.semester_name
+                )
+                == semester_name.lower()
+            )
+            .first()
+        )
+
+        if duplicate is not None:
+            form.semester_name.errors.append(
+                "This semester already exists."
+            )
+
+        else:
+            semester = Semester(
+                semester_name=semester_name,
+                is_active=False,
+            )
+
+            db.session.add(semester)
+            db.session.flush()
+
+            should_make_active = (
+                bool(form.make_active.data)
+                or Semester.query.count() == 1
+            )
+
+            if should_make_active:
+                set_only_active_semester(
+                    semester
+                )
+
+            db.session.commit()
+
+            flash(
+                f"Semester {semester_name} "
+                "created successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.semesters")
+            )
+
+    return render_template(
+        "admin/semester_form.html",
+        form=form,
+        page_title="Add Semester",
+        semester=None,
+    )
+
+
+@admin_bp.route(
+    "/semesters/<int:semester_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_semester(semester_id):
+    semester = db.session.get(
+        Semester,
+        semester_id,
+    )
+
+    if semester is None:
+        abort(404)
+
+    form = SemesterForm()
+
+    if form.validate_on_submit():
+        semester_name = " ".join(
+            str(
+                form.semester_name.data
+                or ""
+            ).strip().split()
+        )
+
+        duplicate = (
+            Semester.query
+            .filter(
+                db.func.lower(
+                    Semester.semester_name
+                )
+                == semester_name.lower(),
+                Semester.id != semester.id,
+            )
+            .first()
+        )
+
+        if duplicate is not None:
+            form.semester_name.errors.append(
+                "Another semester already "
+                "uses this name."
+            )
+
+        else:
+            semester.semester_name = (
+                semester_name
+            )
+
+            if form.make_active.data:
+                set_only_active_semester(
+                    semester
+                )
+
+            db.session.commit()
+
+            flash(
+                f"Semester {semester_name} "
+                "updated successfully.",
+                "success",
+            )
+
+            return redirect(
+                url_for("admin.semesters")
+            )
+
+    elif request.method == "GET":
+        form.semester_name.data = (
+            semester.semester_name
+        )
+        form.make_active.data = (
+            semester.is_active
+        )
+
+    return render_template(
+        "admin/semester_form.html",
+        form=form,
+        page_title="Edit Semester",
+        semester=semester,
+    )
+
+
+@admin_bp.route(
+    "/semesters/<int:semester_id>/set-active",
+    methods=["POST"],
+)
+@admin_required
+def set_active_semester(semester_id):
+    form = SetActiveSemesterForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The active-semester request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.semesters")
+        )
+
+    semester = db.session.get(
+        Semester,
+        semester_id,
+    )
+
+    if semester is None:
+        abort(404)
+
+    set_only_active_semester(
+        semester
+    )
+
+    db.session.commit()
+
+    flash(
+        f"{semester.semester_name} is now "
+        "the active semester.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.semesters")
+    )
+
+
+@admin_bp.route(
+    "/semesters/<int:semester_id>/delete",
+    methods=["POST"],
+)
+@admin_required
+def delete_semester(semester_id):
+    form = DeleteSemesterForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The semester delete request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.semesters")
+        )
+
+    semester = db.session.get(
+        Semester,
+        semester_id,
+    )
+
+    if semester is None:
+        abort(404)
+
+    import_count = (
+        RoutineImport.query
+        .filter_by(
+            semester_id=semester.id
+        )
+        .count()
+    )
+
+    event_count = (
+        ClassEvent.query
+        .filter_by(
+            semester_id=semester.id
+        )
+        .count()
+    )
+
+    if import_count or event_count:
+        flash(
+            f"{semester.semester_name} cannot "
+            "be deleted because it is linked "
+            f"to {import_count} routine import(s) "
+            f"and {event_count} class event(s).",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.semesters")
+        )
+
+    if semester.is_active:
+        flash(
+            "The active semester cannot be deleted. "
+            "Set another semester as active first.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.semesters")
+        )
+
+    semester_name = semester.semester_name
+
+    db.session.delete(semester)
+    db.session.commit()
+
+    flash(
+        f"Semester {semester_name} "
+        "deleted successfully.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.semesters")
+    )
+
+
+def configure_user_form_choices(form):
+    departments = (
+        Department.query
+        .order_by(
+            Department.department_name
+        )
+        .all()
+    )
+
+    form.department_id.choices = [
+        (0, "No department")
+    ] + [
+        (
+            department.id,
+            (
+                f"{department.department_code} - "
+                f"{department.department_name}"
+                + (
+                    ""
+                    if department.is_active
+                    else " (Inactive)"
+                )
+            ),
+        )
+        for department in departments
+    ]
+
+
+def normalize_user_email(value):
+    return str(value or "").strip().lower()
+
+
+def apply_user_form(
+    user,
+    form,
+    *,
+    is_new=False,
+):
+    email = normalize_user_email(
+        form.email.data
+    )
+
+    duplicate_user = (
+        User.query
+        .filter(
+            db.func.lower(User.email)
+            == email,
+            User.id != (
+                user.id
+                if user.id is not None
+                else -1
+            ),
+        )
+        .first()
+    )
+
+    if duplicate_user is not None:
+        form.email.errors.append(
+            "Another account already uses "
+            "this email address."
+        )
+
+        return False
+
+    requested_role = form.role.data
+    requested_enabled = bool(
+        form.is_enabled.data
+    )
+
+    if (
+        not is_new
+        and user.id == current_user.id
+    ):
+        if requested_role != "admin":
+            form.role.errors.append(
+                "You cannot remove your own "
+                "administrator role."
+            )
+
+            return False
+
+        if not requested_enabled:
+            form.is_enabled.errors.append(
+                "You cannot disable your own account."
+            )
+
+            return False
+
+    reserved_faculty = (
+        Faculty.query
+        .filter(
+            db.func.lower(
+                Faculty.pending_teacher_email
+            )
+            == email
+        )
+        .first()
+    )
+
+    linked_faculty = None
+
+    if user.id is not None:
+        linked_faculty = (
+            Faculty.query
+            .filter_by(
+                user_id=user.id
+            )
+            .first()
+        )
+
+    if (
+        reserved_faculty is not None
+        and requested_role != "teacher"
+    ):
+        form.email.errors.append(
+            "This email is reserved for a "
+            "teacher faculty record. Set the "
+            "role to Teacher or use another email."
+        )
+
+        return False
+
+    if (
+        requested_role == "teacher"
+        and reserved_faculty is not None
+        and linked_faculty is not None
+        and reserved_faculty.id
+        != linked_faculty.id
+    ):
+        form.email.errors.append(
+            "This email is reserved for a "
+            "different faculty record."
+        )
+
+        return False
+
+    department_id = (
+        form.department_id.data or None
+    )
+
+    batch = str(
+        form.batch.data or ""
+    ).strip()
+
+    section = str(
+        form.section.data or ""
+    ).strip()
+
+    if requested_role == "student":
+        if not department_id:
+            form.department_id.errors.append(
+                "Students must have a department."
+            )
+
+            return False
+
+        if not batch:
+            form.batch.errors.append(
+                "Students must have a batch."
+            )
+
+            return False
+
+    user.full_name = str(
+        form.full_name.data or ""
+    ).strip()
+
+    user.email = email
+    user.role = requested_role
+    user.is_enabled = requested_enabled
+
+    if requested_role == "student":
+        user.department_id = department_id
+        user.batch = batch
+        user.section = section or None
+
+    else:
+        user.department_id = None
+        user.batch = None
+        user.section = None
+
+    new_password = str(
+        form.password.data or ""
+    )
+
+    if new_password:
+        user.set_password(
+            new_password
+        )
+
+    db.session.flush()
+
+    if requested_role == "teacher":
+        if (
+            linked_faculty is None
+            and reserved_faculty is not None
+        ):
+            reserved_faculty.user_id = user.id
+            reserved_faculty.pending_teacher_email = (
+                None
+            )
+
+            if not reserved_faculty.full_name:
+                reserved_faculty.full_name = (
+                    user.full_name
+                )
+
+    elif linked_faculty is not None:
+        linked_faculty.user_id = None
+
+    return True
+
+
+@admin_bp.route("/users")
+@admin_required
+def users():
+    search_value = str(
+        request.args.get("q", "")
+    ).strip()
+
+    selected_role = str(
+        request.args.get("role", "all")
+    ).strip().lower()
+
+    selected_status = str(
+        request.args.get("status", "all")
+    ).strip().lower()
+
+    query = User.query
+
+    if search_value:
+        pattern = f"%{search_value}%"
+
+        query = query.filter(
+            db.or_(
+                User.full_name.ilike(
+                    pattern
+                ),
+                User.email.ilike(
+                    pattern
+                ),
+                User.batch.ilike(
+                    pattern
+                ),
+                User.section.ilike(
+                    pattern
+                ),
+            )
+        )
+
+    if selected_role in {
+        "admin",
+        "teacher",
+        "student",
+    }:
+        query = query.filter(
+            User.role == selected_role
+        )
+
+    if selected_status == "enabled":
+        query = query.filter(
+            User.is_enabled.is_(True)
+        )
+
+    elif selected_status == "disabled":
+        query = query.filter(
+            User.is_enabled.is_(False)
+        )
+
+    user_rows = (
+        query
+        .order_by(
+            User.created_at.desc(),
+            User.id.desc(),
+        )
+        .all()
+    )
+
+    departments = {
+        department.id: department
+        for department in Department.query.all()
+    }
+
+    faculty_by_user_id = {
+        faculty.user_id: faculty
+        for faculty in Faculty.query.filter(
+            Faculty.user_id.isnot(None)
+        ).all()
+    }
+
+    counts = {
+        "all": User.query.count(),
+        "admins": User.query.filter_by(
+            role="admin"
+        ).count(),
+        "teachers": User.query.filter_by(
+            role="teacher"
+        ).count(),
+        "students": User.query.filter_by(
+            role="student"
+        ).count(),
+        "disabled": User.query.filter_by(
+            is_enabled=False
+        ).count(),
+    }
+
+    return render_template(
+        "admin/users.html",
+        user_rows=user_rows,
+        departments=departments,
+        faculty_by_user_id=(
+            faculty_by_user_id
+        ),
+        counts=counts,
+        search_value=search_value,
+        selected_role=selected_role,
+        selected_status=selected_status,
+        toggle_form=ToggleUserStatusForm(),
+    )
+
+
+@admin_bp.route(
+    "/users/create",
+    methods=["GET", "POST"],
+)
+@admin_required
+def create_user():
+    form = AdminUserForm()
+
+    configure_user_form_choices(form)
+
+    if request.method == "GET":
+        form.is_enabled.data = True
+
+    if form.validate_on_submit():
+        if not form.password.data:
+            form.password.errors.append(
+                "A password is required when "
+                "creating a user."
+            )
+
+        else:
+            user = User()
+
+            try:
+                db.session.add(user)
+
+                if apply_user_form(
+                    user,
+                    form,
+                    is_new=True,
+                ):
+                    db.session.commit()
+
+                    flash(
+                        f"User {user.full_name} "
+                        "created successfully.",
+                        "success",
+                    )
+
+                    return redirect(
+                        url_for("admin.users")
+                    )
+
+                db.session.rollback()
+
+            except Exception:
+                db.session.rollback()
+
+                current_app.logger.exception(
+                    "User creation failed."
+                )
+
+                flash(
+                    "The user could not be created.",
+                    "danger",
+                )
+
+    return render_template(
+        "admin/user_form.html",
+        form=form,
+        page_title="Add User",
+        user=None,
+    )
+
+
+@admin_bp.route(
+    "/users/<int:user_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def edit_user(user_id):
+    user = db.session.get(
+        User,
+        user_id,
+    )
+
+    if user is None:
+        abort(404)
+
+    form = AdminUserForm()
+
+    configure_user_form_choices(form)
+
+    if form.validate_on_submit():
+        try:
+            if apply_user_form(
+                user,
+                form,
+            ):
+                db.session.commit()
+
+                flash(
+                    f"User {user.full_name} "
+                    "updated successfully.",
+                    "success",
+                )
+
+                return redirect(
+                    url_for("admin.users")
+                )
+
+            db.session.rollback()
+
+        except Exception:
+            db.session.rollback()
+
+            current_app.logger.exception(
+                "User update failed."
+            )
+
+            flash(
+                "The user could not be updated.",
+                "danger",
+            )
+
+    elif request.method == "GET":
+        form.full_name.data = user.full_name
+        form.email.data = user.email
+        form.role.data = user.role
+        form.department_id.data = (
+            user.department_id or 0
+        )
+        form.batch.data = (
+            user.batch or ""
+        )
+        form.section.data = (
+            user.section or ""
+        )
+        form.is_enabled.data = (
+            user.is_enabled
+        )
+
+    linked_faculty = (
+        Faculty.query
+        .filter_by(
+            user_id=user.id
+        )
+        .first()
+    )
+
+    return render_template(
+        "admin/user_form.html",
+        form=form,
+        page_title="Edit User",
+        user=user,
+        linked_faculty=linked_faculty,
+    )
+
+
+@admin_bp.route(
+    "/users/<int:user_id>/toggle-status",
+    methods=["POST"],
+)
+@admin_required
+def toggle_user_status(user_id):
+    form = ToggleUserStatusForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The account status request "
+            "was invalid.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("admin.users")
+        )
+
+    user = db.session.get(
+        User,
+        user_id,
+    )
+
+    if user is None:
+        abort(404)
+
+    if user.id == current_user.id:
+        flash(
+            "You cannot disable your own "
+            "administrator account.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("admin.users")
+        )
+
+    user.is_enabled = not user.is_enabled
+
+    db.session.commit()
+
+    flash(
+        f"{user.full_name} is now "
+        f"{'enabled' if user.is_enabled else 'disabled'}.",
+        "success",
+    )
+
+    return redirect(
+        url_for("admin.users")
     )
 
 
@@ -755,8 +2029,15 @@ def configure_faculty_form_choices(form):
     form.department_id.choices = [
         (
             department.id,
-            f"{department.department_code} - "
-            f"{department.department_name}",
+            (
+                f"{department.department_code} - "
+                f"{department.department_name}"
+                + (
+                    ""
+                    if department.is_active
+                    else " (Inactive)"
+                )
+            ),
         )
         for department in departments
     ]
@@ -1328,13 +2609,23 @@ def sync_faculty():
 def upload_routine():
     form = RoutineUploadForm()
 
-    departments = Department.query.order_by(
-        Department.department_name
-    ).all()
+    departments = (
+        Department.query
+        .filter_by(is_active=True)
+        .order_by(
+            Department.department_name
+        )
+        .all()
+    )
 
-    semesters = Semester.query.order_by(
-        Semester.id.desc()
-    ).all()
+    semesters = (
+        Semester.query
+        .order_by(
+            Semester.is_active.desc(),
+            Semester.id.desc(),
+        )
+        .all()
+    )
 
     form.department_id.choices = [
         (
@@ -1348,7 +2639,14 @@ def upload_routine():
     form.semester_id.choices = [
         (
             semester.id,
-            semester.semester_name,
+            (
+                semester.semester_name
+                + (
+                    " (Active)"
+                    if semester.is_active
+                    else ""
+                )
+            ),
         )
         for semester in semesters
     ]
@@ -1581,11 +2879,13 @@ def routine_imports():
     ).all()
 
     reprocess_form = PublishRoutineForm()
+    unpublish_form = UnpublishRoutineForm()
 
     return render_template(
         "admin/routine_imports.html",
         imports=imports,
         reprocess_form=reprocess_form,
+        unpublish_form=unpublish_form,
     )
 
 
@@ -1917,6 +3217,7 @@ def review_routine(import_id):
 
     publish_form = PublishRoutineForm()
     delete_form = PublishRoutineForm()
+    unpublish_form = UnpublishRoutineForm()
 
     return render_template(
         "admin/routine_review.html",
@@ -1927,6 +3228,7 @@ def review_routine(import_id):
         selected_status=selected_status,
         publish_form=publish_form,
         delete_form=delete_form,
+        unpublish_form=unpublish_form,
     )
 
 
@@ -1964,6 +3266,28 @@ def publish_routine(import_id):
         flash(
             "This routine has already been published.",
             "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    existing_live_event_count = (
+        ClassEvent.query
+        .filter_by(
+            routine_import_id=import_id
+        )
+        .count()
+    )
+
+    if existing_live_event_count:
+        flash(
+            "This routine still has live class events. "
+            "Unpublish it first before publishing again.",
+            "danger",
         )
 
         return redirect(
@@ -2305,6 +3629,131 @@ def publish_routine(import_id):
             f"{created_faculty_count} new faculty "
             "record(s) were created."
         ),
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "admin.review_routine",
+            import_id=import_id,
+        )
+    )
+
+
+@admin_bp.route(
+    "/routines/<int:import_id>/unpublish",
+    methods=["POST"],
+)
+@admin_required
+def unpublish_routine(import_id):
+    form = UnpublishRoutineForm()
+
+    if not form.validate_on_submit():
+        flash(
+            "The unpublish request was invalid. "
+            "Please try again.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    routine_import = db.session.get(
+        RoutineImport,
+        import_id,
+    )
+
+    if routine_import is None:
+        abort(404)
+
+    if routine_import.status != "published":
+        flash(
+            "Only a published routine can be unpublished.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    event_ids = [
+        event_id
+        for (event_id,) in (
+            db.session.query(
+                ClassEvent.id
+            )
+            .filter(
+                ClassEvent.routine_import_id
+                == import_id
+            )
+            .all()
+        )
+    ]
+
+    try:
+        deleted_audience_count = 0
+
+        if event_ids:
+            deleted_audience_count = (
+                ClassEventAudience.query
+                .filter(
+                    ClassEventAudience
+                    .class_event_id
+                    .in_(event_ids)
+                )
+                .delete(
+                    synchronize_session=False
+                )
+            )
+
+        deleted_event_count = (
+            ClassEvent.query
+            .filter_by(
+                routine_import_id=import_id
+            )
+            .delete(
+                synchronize_session=False
+            )
+        )
+
+        routine_import.status = "review"
+        routine_import.published_at = None
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Routine unpublishing failed."
+        )
+
+        flash(
+            "Routine unpublishing failed. "
+            "No changes were saved.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "admin.review_routine",
+                import_id=import_id,
+            )
+        )
+
+    flash(
+        "Routine unpublished successfully. "
+        f"{deleted_event_count} live class event(s) "
+        f"and {deleted_audience_count} audience "
+        "record(s) were removed. "
+        "The review rows were kept.",
         "success",
     )
 

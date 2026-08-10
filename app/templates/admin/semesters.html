@@ -1,0 +1,190 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Semester Management | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-column flex-lg-row
+            justify-content-between
+            align-items-lg-center gap-3 mb-4">
+
+    <div>
+        <span class="badge bg-primary-subtle text-primary mb-2">
+            Administrator
+        </span>
+
+        <h1 class="fw-bold mb-1">
+            Semester Management
+        </h1>
+
+        <p class="text-muted mb-0">
+            Keep one semester active for student and teacher routines.
+        </p>
+    </div>
+
+    <a href="{{ url_for('admin.create_semester') }}"
+       class="btn btn-primary">
+        <i class="bi bi-calendar-plus me-1"></i>
+        Add Semester
+    </a>
+</div>
+
+{% if active_semester %}
+<div class="alert alert-success">
+    <strong>Active semester:</strong>
+    {{ active_semester.semester_name }}
+</div>
+{% else %}
+<div class="alert alert-warning">
+    No active semester is set. Set one before final testing.
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2">
+            <div class="col-md-9">
+                <input
+                    type="search"
+                    name="q"
+                    value="{{ search_value }}"
+                    class="form-control"
+                    placeholder="Search semester"
+                >
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit"
+                        class="btn btn-primary">
+                    Search
+                </button>
+
+                <a href="{{ url_for('admin.semesters') }}"
+                   class="btn btn-outline-secondary">
+                    Reset
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Semester</th>
+                        <th>Status</th>
+                        <th>Routine Imports</th>
+                        <th>Live Classes</th>
+                        <th>Created</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for semester in semester_rows %}
+                    <tr>
+                        <td class="fw-semibold">
+                            {{ semester.semester_name }}
+                        </td>
+
+                        <td>
+                            {% if semester.is_active %}
+                            <span class="badge bg-success">
+                                Active
+                            </span>
+                            {% else %}
+                            <span class="badge text-bg-light border">
+                                Inactive
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ import_counts.get(semester.id, 0) }}
+                        </td>
+
+                        <td>
+                            {{ event_counts.get(semester.id, 0) }}
+                        </td>
+
+                        <td>
+                            {% if semester.created_at %}
+                                {{ semester.created_at.strftime("%d %b %Y") }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            <div class="d-flex flex-wrap
+                                        justify-content-end gap-2">
+
+                                <a href="{{ url_for(
+                                        'admin.edit_semester',
+                                        semester_id=semester.id
+                                    ) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    Edit
+                                </a>
+
+                                {% if not semester.is_active %}
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'admin.set_active_semester',
+                                          semester_id=semester.id
+                                      ) }}"
+                                      onsubmit="return confirm(
+                                          'Set {{ semester.semester_name }} as the active semester?'
+                                      );">
+
+                                    {{ set_active_form.hidden_tag() }}
+
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-success">
+                                        Set Active
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'admin.delete_semester',
+                                          semester_id=semester.id
+                                      ) }}"
+                                      onsubmit="return confirm(
+                                          'Delete semester {{ semester.semester_name }}?'
+                                      );">
+                                    {{ delete_form.hidden_tag() }}
+
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-danger">
+                                        Delete
+                                    </button>
+                                </form>
+
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% else %}
+                    <tr>
+                        <td colspan="6"
+                            class="text-center text-muted py-5">
+                            No semesters found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

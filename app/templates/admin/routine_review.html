@@ -18,6 +18,25 @@
             <span class="badge bg-success fs-6">
                 Published
             </span>
+
+            <form method="POST"
+                  action="{{ url_for(
+                      'admin.unpublish_routine',
+                      import_id=routine_import.id
+                  ) }}"
+                  onsubmit="return confirm(
+                      'Unpublish this routine? '
+                      + 'All live class events from this import '
+                      + 'will be removed. Review rows will remain.'
+                  );">
+
+                {{ unpublish_form.hidden_tag() }}
+
+                <button type="submit"
+                        class="btn btn-outline-danger">
+                    Unpublish Routine
+                </button>
+            </form>
             {% else %}
             <span class="badge bg-warning text-dark fs-6">
                 {{ routine_import.status|title }}
@@ -41,6 +60,13 @@
             {% endif %}
         </div>
     </div>
+
+    {% if routine_import.status == "review" %}
+    <div class="alert alert-info">
+        This routine is in review mode. You can edit,
+        delete or reprocess rows, then publish it again.
+    </div>
+    {% endif %}
 
     {% if counts.invalid > 0 %}
     <div class="alert alert-danger">
@@ -266,23 +292,36 @@
                                             'admin.edit_staging_row',
                                             import_id=routine_import.id,
                                             row_id=row.id
-                                        ) }}" class="btn btn-sm btn-outline-primary">
+                                        ) }}"
+                                        class="btn btn-sm btn-outline-primary">
                                         Edit
                                     </a>
 
-                                    <form method="POST" action="{{ url_for(
+                                    <form
+                                        method="POST"
+                                        action="{{ url_for(
                                             'admin.delete_staging_row',
                                             import_id=routine_import.id,
                                             row_id=row.id
-                                        ) }}" class="d-inline" onsubmit="return confirm(
+                                        ) }}"
+                                        class="d-inline"
+                                        onsubmit="return confirm(
                                             'Delete routine row #{{ row.id }}? '
                                             + 'This action cannot be undone.'
-                                        );">
+                                        );"
+                                    >
                                         {{ delete_form.hidden_tag() }}
 
-                                        <input type="hidden" name="selected_status" value="{{ selected_status }}">
+                                        <input
+                                            type="hidden"
+                                            name="selected_status"
+                                            value="{{ selected_status }}"
+                                        >
 
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <button
+                                            type="submit"
+                                            class="btn btn-sm btn-outline-danger"
+                                        >
                                             Delete
                                         </button>
                                     </form>

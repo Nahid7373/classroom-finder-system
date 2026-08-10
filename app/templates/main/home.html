@@ -1,154 +1,183 @@
 {% extends "layout/base.html" %}
 
 {% block title %}
-Home | Classroom Finder
+Classroom Finder System
 {% endblock %}
 
 {% block content %}
 
-<div class="row align-items-center py-5">
+<section class="hero-section">
+    <div class="row align-items-center g-5">
 
-    <div class="col-lg-7">
+        <div class="{% if current_user.is_authenticated %}col-lg-12{% else %}col-lg-7{% endif %}">
+            <span class="eyebrow">
+                Smart University Routine Platform
+            </span>
 
-        <span class="badge bg-primary-subtle text-primary mb-3">
-            Smart University Classroom Management
-        </span>
+            <h1 class="hero-title mt-3">
+                Find the right class,
+                teacher and classroom faster.
+            </h1>
 
-        <h1 class="display-4 fw-bold">
-            Find your classroom quickly and easily
-        </h1>
+            <p class="hero-copy">
+                Search published student and teacher routines,
+                check your personal schedule, and find available
+                classrooms from one clean system.
+            </p>
 
-        <p class="lead text-muted mt-3">
-            Search class routines, teacher schedules,
-            room availability and free classrooms from
-            one simple system.
-        </p>
+            <div class="d-flex flex-wrap gap-3 mt-4">
+                <a href="{{ url_for('main.routine_search') }}"
+                   class="btn btn-primary btn-lg px-4">
+                    <i class="bi bi-search me-2"></i>
+                    Search Routine
+                </a>
 
-        <div class="d-flex gap-3 mt-4">
-            <a href="/login" class="btn btn-primary btn-lg">
-                <i class="bi bi-box-arrow-in-right"></i>
-                Login
-            </a>
+                {% if current_user.is_authenticated %}
+                <a href="{{ url_for(
+                        'student.classroom_finder'
+                    ) }}"
+                   class="btn btn-outline-primary btn-lg px-4">
+                    <i class="bi bi-door-open me-2"></i>
+                    Find Classroom
+                </a>
+                {% else %}
+                <a href="{{ url_for('auth.login') }}"
+                   class="btn btn-outline-primary btn-lg px-4">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>
+                    Login
+                </a>
+                {% endif %}
+            </div>
 
-            <a href="#features" class="btn btn-outline-primary btn-lg">
-                Explore Features
-            </a>
+            <div class="hero-points mt-4">
+                <span>
+                    <i class="bi bi-check-circle-fill"></i>
+                    Public routine search
+                </span>
+                <span>
+                    <i class="bi bi-check-circle-fill"></i>
+                    Personal dashboards
+                </span>
+                <span>
+                    <i class="bi bi-check-circle-fill"></i>
+                    Free room finder
+                </span>
+            </div>
         </div>
 
-    </div>
+        {% if not current_user.is_authenticated %}
+        <div class="col-lg-5">
+            <div class="hero-panel">
+                <div class="hero-icon">
+                    <i class="bi bi-calendar2-week"></i>
+                </div>
 
-    <div class="col-lg-5 mt-5 mt-lg-0">
-
-        <div class="card border-0 shadow-lg">
-
-            <div class="card-body p-5 text-center">
-
-                <i class="bi bi-search display-1 text-primary"></i>
-
-                <h3 class="mt-3">
-                    Classroom Search
+                <h3 class="fw-bold mt-4">
+                    Search without logging in
                 </h3>
 
                 <p class="text-muted">
-                    Search by teacher, course,
-                    section, day, time or room.
+                    Find a teacher by name or faculty short name,
+                    or view a student section routine using
+                    department, batch and section.
                 </p>
 
+                <a href="{{ url_for('main.routine_search') }}"
+                   class="btn btn-dark w-100">
+                    Open Public Routine Search
+                </a>
             </div>
-
         </div>
-
+        {% endif %}
     </div>
+</section>
 
-</div>
-
-<section id="features" class="py-5">
-
+<section class="py-5">
     <div class="text-center mb-5">
+        <span class="eyebrow">
+            Core Features
+        </span>
 
-        <h2 class="fw-bold">
-            Main Features
+        <h2 class="fw-bold mt-2">
+            Everything in one place
         </h2>
 
         <p class="text-muted">
-            Everything needed to manage and locate classrooms.
+            Built for students, teachers and administrators.
         </p>
-
     </div>
 
     <div class="row g-4">
 
-        <div class="col-md-4">
-
-            <div class="card h-100 border-0 shadow-sm">
-
-                <div class="card-body p-4">
-
-                    <i class="bi bi-calendar3 fs-1 text-primary"></i>
-
-                    <h4 class="mt-3">
-                        Routine Search
-                    </h4>
-
-                    <p class="text-muted">
-                        Search complete class routines
-                        using multiple filters.
-                    </p>
-
+        <div class="col-md-6 col-xl-3">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="bi bi-search"></i>
                 </div>
 
-            </div>
+                <h4>
+                    Routine Search
+                </h4>
 
+                <p>
+                    Search teacher and student section routines
+                    from published schedules.
+                </p>
+            </div>
         </div>
 
-        <div class="col-md-4">
-
-            <div class="card h-100 border-0 shadow-sm">
-
-                <div class="card-body p-4">
-
-                    <i class="bi bi-door-open fs-1 text-primary"></i>
-
-                    <h4 class="mt-3">
-                        Free Classroom
-                    </h4>
-
-                    <p class="text-muted">
-                        Find available classrooms
-                        for a selected day and time.
-                    </p>
-
+        <div class="col-md-6 col-xl-3">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="bi bi-person-check"></i>
                 </div>
 
-            </div>
+                <h4>
+                    Personal Routine
+                </h4>
 
+                <p>
+                    Students and teachers get a personalized
+                    weekly routine after login.
+                </p>
+            </div>
         </div>
 
-        <div class="col-md-4">
-
-            <div class="card h-100 border-0 shadow-sm">
-
-                <div class="card-body p-4">
-
-                    <i class="bi bi-upload fs-1 text-primary"></i>
-
-                    <h4 class="mt-3">
-                        Routine Import
-                    </h4>
-
-                    <p class="text-muted">
-                        Admins can upload departmental
-                        routine files each semester.
-                    </p>
-
+        <div class="col-md-6 col-xl-3">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="bi bi-door-open"></i>
                 </div>
 
-            </div>
+                <h4>
+                    Classroom Finder
+                </h4>
 
+                <p>
+                    Check free and occupied rooms for a selected
+                    day, time and duration.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                </div>
+
+                <h4>
+                    Routine Management
+                </h4>
+
+                <p>
+                    Admins upload, review, publish, unpublish
+                    and manage academic routine data.
+                </p>
+            </div>
         </div>
 
     </div>
-
 </section>
 
 {% endblock %}

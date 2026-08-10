@@ -22,6 +22,13 @@ class Department(db.Model):
         nullable=False,
     )
 
+    is_active = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+
 
 class Semester(db.Model):
     __tablename__ = "semesters"

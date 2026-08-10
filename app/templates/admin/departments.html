@@ -1,0 +1,250 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+Department Management | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-column flex-lg-row
+            justify-content-between
+            align-items-lg-center gap-3 mb-4">
+
+    <div>
+        <span class="badge bg-primary-subtle text-primary mb-2">
+            Administrator
+        </span>
+
+        <h1 class="fw-bold mb-1">
+            Department Management
+        </h1>
+
+        <p class="text-muted mb-0">
+            Add, edit, activate or safely retire departments.
+        </p>
+    </div>
+
+    <a href="{{ url_for('admin.create_department') }}"
+       class="btn btn-primary">
+        <i class="bi bi-building-add me-1"></i>
+        Add Department
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">All Departments</div>
+                <div class="fs-3 fw-bold">{{ counts.all }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">Active</div>
+                <div class="fs-3 fw-bold text-success">
+                    {{ counts.active }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted">Inactive</div>
+                <div class="fs-3 fw-bold text-secondary">
+                    {{ counts.inactive }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET"
+              class="row g-2 align-items-end">
+
+            <div class="col-md-7">
+                <label class="form-label">Search</label>
+                <input
+                    type="search"
+                    name="q"
+                    value="{{ search_value }}"
+                    class="form-control"
+                    placeholder="Department code or name"
+                >
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select name="status"
+                        class="form-select">
+                    <option value="all"
+                        {% if selected_status == "all" %}selected{% endif %}>
+                        All
+                    </option>
+                    <option value="active"
+                        {% if selected_status == "active" %}selected{% endif %}>
+                        Active
+                    </option>
+                    <option value="inactive"
+                        {% if selected_status == "inactive" %}selected{% endif %}>
+                        Inactive
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <div class="d-flex gap-2">
+                    <button type="submit"
+                            class="btn btn-primary flex-grow-1">
+                        Filter
+                    </button>
+                    <a href="{{ url_for('admin.departments') }}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Code</th>
+                        <th>Department</th>
+                        <th>Status</th>
+                        <th>Used By</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for department in department_rows %}
+                    {% set refs = reference_counts.get(department.id, {}) %}
+                    {% set total_refs =
+                        refs.get("users", 0)
+                        + refs.get("faculty", 0)
+                        + refs.get("courses", 0)
+                        + refs.get("imports", 0)
+                        + refs.get("events", 0)
+                        + refs.get("audiences", 0)
+                    %}
+
+                    <tr>
+                        <td>
+                            <span class="badge text-bg-light border">
+                                {{ department.department_code }}
+                            </span>
+                        </td>
+
+                        <td class="fw-semibold">
+                            {{ department.department_name }}
+                        </td>
+
+                        <td>
+                            {% if department.is_active %}
+                            <span class="badge bg-success">
+                                Active
+                            </span>
+                            {% else %}
+                            <span class="badge bg-secondary">
+                                Inactive
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if total_refs %}
+                            <div class="small">
+                                {{ refs.get("users", 0) }} user(s),
+                                {{ refs.get("faculty", 0) }} faculty,
+                                {{ refs.get("imports", 0) }} routine(s)
+                            </div>
+                            {% else %}
+                            <span class="text-muted">
+                                Not in use
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            <div class="d-flex flex-wrap
+                                        justify-content-end gap-2">
+
+                                <a href="{{ url_for(
+                                        'admin.edit_department',
+                                        department_id=department.id
+                                    ) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    Edit
+                                </a>
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'admin.toggle_department_status',
+                                          department_id=department.id
+                                      ) }}">
+                                    {{ toggle_form.hidden_tag() }}
+
+                                    {% if department.is_active %}
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-warning">
+                                        Disable
+                                    </button>
+                                    {% else %}
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-success">
+                                        Enable
+                                    </button>
+                                    {% endif %}
+                                </form>
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'admin.delete_department',
+                                          department_id=department.id
+                                      ) }}"
+                                      onsubmit="return confirm(
+                                          'Delete department {{ department.department_code }}?'
+                                      );">
+                                    {{ delete_form.hidden_tag() }}
+
+                                    <button type="submit"
+                                            class="btn btn-sm
+                                                   btn-outline-danger">
+                                        Delete
+                                    </button>
+                                </form>
+
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% else %}
+                    <tr>
+                        <td colspan="5"
+                            class="text-center text-muted py-5">
+                            No departments found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

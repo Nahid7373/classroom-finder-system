@@ -1,0 +1,249 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+{{ page_title }} | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-xl-8">
+
+        <div class="d-flex justify-content-between
+                    align-items-start gap-3 mb-4">
+            <div>
+                <h1 class="fw-bold mb-1">
+                    {{ page_title }}
+                </h1>
+
+                <p class="text-muted mb-0">
+                    Administrators can update account details,
+                    roles, academic information and passwords.
+                </p>
+            </div>
+
+            <a href="{{ url_for('admin.users') }}"
+               class="btn btn-outline-secondary">
+                Back to Users
+            </a>
+        </div>
+
+        {% if user and linked_faculty %}
+        <div class="alert alert-info">
+            This teacher account is linked to faculty
+            <strong>{{ linked_faculty.short_name }}</strong>.
+        </div>
+        {% endif %}
+
+        {% if user and user.id == current_user.id %}
+        <div class="alert alert-warning">
+            For safety, you cannot remove your own
+            administrator role or disable your own account.
+        </div>
+        {% endif %}
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4 p-md-5">
+
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            {{ form.full_name.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ form.full_name(
+                                class="form-control"
+                            ) }}
+
+                            {% for error in form.full_name.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ error }}
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-6">
+                            {{ form.email.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ form.email(
+                                class="form-control"
+                            ) }}
+
+                            {% for error in form.email.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ error }}
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-6">
+                            {{ form.role.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ form.role(
+                                class="form-select",
+                                id="user-role"
+                            ) }}
+
+                            {% for error in form.role.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ error }}
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-6
+                                    d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                {{ form.is_enabled(
+                                    class="form-check-input",
+                                    role="switch"
+                                ) }}
+
+                                {{ form.is_enabled.label(
+                                    class="form-check-label fw-semibold"
+                                ) }}
+
+                                {% for error in form.is_enabled.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ error }}
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div id="student-fields">
+                        <h5 class="fw-bold">
+                            Student Academic Information
+                        </h5>
+
+                        <p class="text-muted small">
+                            Required only when the role is Student.
+                        </p>
+
+                        <div class="row g-3">
+
+                            <div class="col-md-6">
+                                {{ form.department_id.label(
+                                    class="form-label fw-semibold"
+                                ) }}
+
+                                {{ form.department_id(
+                                    class="form-select"
+                                ) }}
+
+                                {% for error in
+                                    form.department_id.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ error }}
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="col-md-3">
+                                {{ form.batch.label(
+                                    class="form-label fw-semibold"
+                                ) }}
+
+                                {{ form.batch(
+                                    class="form-control",
+                                    placeholder="e.g. 55"
+                                ) }}
+
+                                {% for error in form.batch.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ error }}
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="col-md-3">
+                                {{ form.section.label(
+                                    class="form-label fw-semibold"
+                                ) }}
+
+                                {{ form.section(
+                                    class="form-control",
+                                    placeholder="e.g. A"
+                                ) }}
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="mb-4">
+                        {{ form.password.label(
+                            class="form-label fw-semibold"
+                        ) }}
+
+                        {{ form.password(
+                            class="form-control",
+                            autocomplete="new-password",
+                            placeholder=(
+                                "Required for a new user"
+                                if not user
+                                else "Leave blank to keep current password"
+                            )
+                        ) }}
+
+                        {% for error in form.password.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                        {% endfor %}
+
+                        <div class="form-text">
+                            Minimum 8 characters.
+                            {% if user %}
+                            Leave blank unless you want to reset it.
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {{ form.submit(
+                            class="btn btn-primary"
+                        ) }}
+
+                        <a href="{{ url_for('admin.users') }}"
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const roleField = document.getElementById("user-role");
+    const studentFields = document.getElementById("student-fields");
+
+    function updateStudentFields() {
+        studentFields.style.display =
+            roleField.value === "student" ? "block" : "none";
+    }
+
+    roleField.addEventListener("change", updateStudentFields);
+    updateStudentFields();
+})();
+</script>
+
+{% endblock %}

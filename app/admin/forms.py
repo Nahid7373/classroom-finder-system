@@ -5,7 +5,9 @@ from flask_wtf.file import (
     FileRequired,
 )
 from wtforms import (
+    BooleanField,
     EmailField,
+    PasswordField,
     SelectField,
     StringField,
     SubmitField,
@@ -203,4 +205,130 @@ class SyncFacultyForm(FlaskForm):
     submit = SubmitField(
         "Sync Published Faculty"
     )
+
+
+
+class UnpublishRoutineForm(FlaskForm):
+    submit = SubmitField("Unpublish Routine")
+
+class AdminUserForm(FlaskForm):
+    full_name = StringField(
+        "Full Name",
+        validators=[
+            DataRequired(),
+            Length(min=3, max=120),
+        ],
+    )
+
+    email = EmailField(
+        "Email Address",
+        validators=[
+            DataRequired(),
+            Email(),
+            Length(max=150),
+        ],
+    )
+
+    role = SelectField(
+        "Role",
+        choices=[
+            ("admin", "Admin"),
+            ("teacher", "Teacher"),
+            ("student", "Student"),
+        ],
+        validators=[DataRequired()],
+    )
+
+    department_id = SelectField(
+        "Department",
+        coerce=int,
+        validators=[Optional()],
+    )
+
+    batch = StringField(
+        "Batch",
+        validators=[
+            Optional(),
+            Length(max=50),
+        ],
+    )
+
+    section = StringField(
+        "Section",
+        validators=[
+            Optional(),
+            Length(max=20),
+        ],
+    )
+
+    is_enabled = BooleanField(
+        "Account enabled",
+        default=True,
+    )
+
+    password = PasswordField(
+        "New Password",
+        validators=[
+            Optional(),
+            Length(min=8, max=128),
+        ],
+    )
+
+    submit = SubmitField("Save User")
+
+
+class ToggleUserStatusForm(FlaskForm):
+    submit = SubmitField("Change Status")
+
+class DepartmentForm(FlaskForm):
+    department_code = StringField(
+        "Department Code",
+        validators=[
+            DataRequired(),
+            Length(max=20),
+        ],
+    )
+
+    department_name = StringField(
+        "Department Name",
+        validators=[
+            DataRequired(),
+            Length(max=150),
+        ],
+    )
+
+    submit = SubmitField("Save Department")
+
+
+class ToggleDepartmentStatusForm(FlaskForm):
+    submit = SubmitField("Change Status")
+
+
+class DeleteDepartmentForm(FlaskForm):
+    submit = SubmitField("Delete Department")
+
+
+class SemesterForm(FlaskForm):
+    semester_name = StringField(
+        "Semester Name",
+        validators=[
+            DataRequired(),
+            Length(max=100),
+        ],
+    )
+
+    make_active = BooleanField(
+        "Set as active semester",
+        default=False,
+    )
+
+    submit = SubmitField("Save Semester")
+
+
+class SetActiveSemesterForm(FlaskForm):
+    submit = SubmitField("Set Active")
+
+
+class DeleteSemesterForm(FlaskForm):
+    submit = SubmitField("Delete Semester")
 
