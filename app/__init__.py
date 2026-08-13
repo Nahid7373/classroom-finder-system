@@ -1,4 +1,4 @@
-from flask import Flask, flash, redirect, url_for
+from flask import Flask, render_template
 
 from config import Config
 from app.extensions import (
@@ -30,17 +30,30 @@ def create_app():
     app.register_blueprint(student_bp)
     app.register_blueprint(teacher_bp)
 
-    @app.errorhandler(413)
-    def file_too_large(_error):
-        flash(
-            "The selected file is too large. "
-            "Maximum allowed size is 20 MB.",
-            "danger",
+    @app.errorhandler(403)
+    def forbidden_error(error):
+        return render_template(
+            "errors/403.html"
+        ), 403
+
+    @app.errorhandler(404)
+    def not_found_error(error):
+        return render_template(
+            "errors/404.html"
+        ), 404
+
+    @app.errorhandler(500)
+    def internal_server_error(error):
+        db.session.rollback()
+
+        app.logger.exception(
+            "Unhandled application error.",
+            exc_info=error,
         )
 
-        return redirect(
-            url_for("admin.upload_routine")
-        )
+        return render_template(
+            "errors/500.html"
+        ), 500
 
     # Import models so Flask-Migrate can detect them.
     from app import models  # noqa: F401
