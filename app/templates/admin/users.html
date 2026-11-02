@@ -170,15 +170,15 @@ User Management | Classroom Finder
 
             <table class="table table-hover
                           align-middle mb-0">
-
+                <caption class="visually-hidden">User accounts</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>User</th>
-                        <th>Role</th>
-                        <th>Academic / Faculty</th>
-                        <th>Status</th>
-                        <th>Created</th>
-                        <th class="text-end">Action</th>
+                        <th scope="col">User</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Academic / Faculty</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Created</th>
+                        <th scope="col" class="text-end">Action</th>
                     </tr>
                 </thead>
 
@@ -303,10 +303,7 @@ User Management | Classroom Finder
                                           user_id=user.id
                                       ) }}"
                                       class="d-inline"
-                                      onsubmit="return confirm(
-                                          '{{ "Disable" if user.is_enabled else "Enable" }} '
-                                          + 'this account?'
-                                      );">
+                                      data-confirm-message="{{ 'Disable' if user.is_enabled else 'Enable' }} this account?">
 
                                     {{ toggle_form.hidden_tag() }}
 

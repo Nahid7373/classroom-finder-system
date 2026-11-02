@@ -13,6 +13,7 @@ from flask_login import (
 from sqlalchemy import and_, or_
 
 from app.extensions import db
+from app.time_utils import campus_now
 from app.models import (
     ClassEvent,
     ClassEventAudience,
@@ -421,7 +422,7 @@ def build_weekly_groups(
 @teacher_bp.route("/dashboard")
 @teacher_required
 def dashboard():
-    now_value = datetime.now()
+    now_value = campus_now()
     faculty = get_teacher_faculty()
 
     semester, routine_results = (
@@ -459,7 +460,7 @@ def dashboard():
 @teacher_bp.route("/my-routine")
 @teacher_required
 def my_routine():
-    now_value = datetime.now()
+    now_value = campus_now()
     faculty = get_teacher_faculty()
 
     semester, routine_results = (

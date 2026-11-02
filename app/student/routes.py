@@ -6,6 +6,7 @@ from flask import Blueprint, abort, render_template, request
 from flask_login import current_user, login_required
 
 from app.extensions import db
+from app.time_utils import campus_now
 from app.models import (
     ClassEvent,
     ClassEventAudience,
@@ -422,7 +423,7 @@ def build_weekly_groups(
 @student_bp.route("/dashboard")
 @student_required
 def dashboard():
-    now_value = datetime.now()
+    now_value = campus_now()
 
     profile_complete = (
         student_profile_is_complete(
@@ -452,7 +453,7 @@ def dashboard():
 @student_bp.route("/my-routine")
 @student_required
 def my_routine():
-    now_value = datetime.now()
+    now_value = campus_now()
 
     profile_complete = (
         student_profile_is_complete(

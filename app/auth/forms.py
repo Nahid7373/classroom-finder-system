@@ -165,3 +165,19 @@ class AcademicProfileForm(FlaskForm):
     submit = SubmitField(
         "Save Academic Profile"
     )
+
+
+class NotificationPreferencesForm(FlaskForm):
+    lead_minutes = SelectField(
+        "Remind me before class",
+        choices=[
+            (5, "5 minutes"),
+            (10, "10 minutes"),
+            (15, "15 minutes"),
+            (30, "30 minutes"),
+        ],
+        coerce=int,
+        validators=[DataRequired()],
+    )
+
+    submit = SubmitField("Save reminder timing")

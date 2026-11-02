@@ -1,6 +1,6 @@
 {% extends "layout/base.html" %}
 
-{% block title %}Upload Routine{% endblock %}
+{% block title %}Upload Routine | Classroom Finder{% endblock %}
 
 {% block content %}
 
@@ -20,20 +20,31 @@
 
                 <div class="mb-3">
                     {{ form.department_id.label(class="form-label") }}
-                    {{ form.department_id(class="form-select") }}
+                    {{ form.department_id(class="form-select" ~ (" is-invalid" if form.department_id.errors else "")) }}
+                    {% for error in form.department_id.errors %}
+                    <div class="text-danger small mt-1 form-error-message"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ error }}</div>
+                    {% endfor %}
                 </div>
 
                 <div class="mb-3">
                     {{ form.semester_id.label(class="form-label") }}
-                    {{ form.semester_id(class="form-select") }}
+                    {{ form.semester_id(class="form-select" ~ (" is-invalid" if form.semester_id.errors else "")) }}
+                    {% for error in form.semester_id.errors %}
+                    <div class="text-danger small mt-1 form-error-message"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ error }}</div>
+                    {% endfor %}
                 </div>
 
                 <div class="mb-3">
                     {{ form.routine_file.label(class="form-label") }}
-                    {{ form.routine_file(class="form-control") }}
+                    {{ form.routine_file(class="form-control" ~ (" is-invalid" if form.routine_file.errors else "")) }}
+                    {% for error in form.routine_file.errors %}
+                    <div class="text-danger small mt-1 form-error-message"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ error }}</div>
+                    {% endfor %}
                 </div>
 
-                <button type="submit" class="btn btn-primary">
+                <button type="submit"
+                        class="btn btn-primary"
+                        data-loading-text="Uploading...">
                     Upload Routine
                 </button>
 

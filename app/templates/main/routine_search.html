@@ -1,8 +1,11 @@
 {% extends "layout/base.html" %}
+{% from "macros/routine.html" import weekly_routine_accordion, routine_meta_line %}
 
 {% block title %}
 Routine Search | Classroom Finder
 {% endblock %}
+
+{% block meta_description %}Search published teacher and student routines by faculty, department, batch, and section.{% endblock %}
 
 {% block content %}
 
@@ -317,136 +320,8 @@ Routine Search | Classroom Finder
 {% endif %}
 
 {% if weekly_groups %}
-<div class="row g-4">
-    {% for group in weekly_groups %}
-    <div class="col-12">
-        <div class="card app-card">
-            <div class="card-header bg-white border-0
-                        d-flex justify-content-between
-                        align-items-center pt-4 px-4">
-                <div>
-                    <h4 class="fw-bold mb-0">
-                        {{ group.day }}
-                    </h4>
-                </div>
-
-                <div>
-                    {% if group.is_today %}
-                    <span class="badge bg-primary me-1">
-                        Today
-                    </span>
-                    {% endif %}
-
-                    <span class="badge text-bg-light border">
-                        {{ group.results|length }}
-                        class(es)
-                    </span>
-                </div>
-            </div>
-
-            <div class="card-body p-0">
-                {% if group.results %}
-
-                <div class="table-responsive">
-                    <table class="table routine-table
-                                  align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Course</th>
-
-                                {% if mode == "teacher" %}
-                                <th>Students</th>
-                                {% else %}
-                                <th>Teacher</th>
-                                {% endif %}
-
-                                <th>Room</th>
-                                <th>Type</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for result in group.results %}
-                            <tr>
-                                <td class="text-nowrap">
-                                    <strong>
-                                        {{ result.event.start_time.strftime(
-                                            "%I:%M %p"
-                                        ) }}
-                                    </strong>
-                                    <div class="small text-muted">
-                                        to
-                                        {{ result.event.end_time.strftime(
-                                            "%I:%M %p"
-                                        ) }}
-                                    </div>
-                                </td>
-
-                                <td>
-                                    <div class="fw-semibold">
-                                        {{ result.event.course_raw or "—" }}
-                                    </div>
-                                </td>
-
-                                {% if mode == "teacher" %}
-                                <td>
-                                    {% for audience in result.audiences %}
-                                    <span class="badge
-                                                 text-bg-light border
-                                                 me-1 mb-1">
-                                        {{ audience.department }}
-                                        {{ audience.batch }}
-                                        {% if audience.section %}
-                                            - {{ audience.section }}
-                                        {% endif %}
-                                    </span>
-                                    {% else %}
-                                    <span class="text-muted">
-                                        —
-                                    </span>
-                                    {% endfor %}
-                                </td>
-                                {% else %}
-                                <td>
-                                    {{ result.event.faculty_raw or "—" }}
-                                </td>
-                                {% endif %}
-
-                                <td>
-                                    <span class="room-chip">
-                                        <i class="bi bi-door-open me-1"></i>
-                                        {{ result.room_name }}
-                                    </span>
-                                </td>
-
-                                <td class="text-capitalize">
-                                    {{ result.event.class_type or "—" }}
-                                </td>
-
-                                <td>
-                                    <span class="badge
-                                                 {{ result.badge_class }}">
-                                        {{ result.status }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                {% else %}
-                <div class="p-4 text-muted">
-                    No classes on {{ group.day }}.
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    {% endfor %}
-</div>
+{{ routine_meta_line(semester) }}
+{{ weekly_routine_accordion(weekly_groups, mode='public', public_mode=mode, id_prefix='public-weekly-routine') }}
 {% endif %}
 
 {% endblock %}

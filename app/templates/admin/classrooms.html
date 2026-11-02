@@ -17,7 +17,7 @@ Classrooms | Classroom Finder
     <div class="d-flex flex-wrap gap-2">
         <form method="POST"
               action="{{ url_for('admin.sync_classrooms') }}"
-              onsubmit="return confirm('Create and link classrooms from published routines?');">
+              data-confirm-message="Create and link classrooms from published routines?">
             {{ sync_form.hidden_tag() }}
 
             <button type="submit" class="btn btn-outline-success">
@@ -68,13 +68,14 @@ Classrooms | Classroom Finder
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Classrooms and linked classes</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>ID</th>
-                        <th>Room Number</th>
-                        <th>Type</th>
-                        <th>Linked Classes</th>
-                        <th class="text-end">Action</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Room Number</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Linked Classes</th>
+                        <th scope="col" class="text-end">Action</th>
                     </tr>
                 </thead>
 
@@ -101,7 +102,7 @@ Classrooms | Classroom Finder
 
                                 <form method="POST"
                                       action="{{ url_for('admin.delete_classroom', classroom_id=classroom.id) }}"
-                                      onsubmit="return confirm('Delete classroom {{ classroom.room_no }}?');">
+                                      data-confirm-message="Delete classroom {{ classroom.room_no }}?">
                                     {{ delete_form.hidden_tag() }}
 
                                     <button type="submit"

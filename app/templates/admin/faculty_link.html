@@ -70,13 +70,14 @@ Link Teacher Email | Classroom Finder
                         ) }}
 
                         {{ form.teacher_email(
-                            class="form-control form-control-lg",
+                            class="form-control form-control-lg" ~ (" is-invalid" if form.teacher_email.errors else ""),
                             placeholder="teacher@example.com"
                         ) }}
 
                         {% for error in
                             form.teacher_email.errors %}
-                        <div class="text-danger small mt-1">
+                        <div class="text-danger small mt-1 form-error-message">
+                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                             {{ error }}
                         </div>
                         {% endfor %}

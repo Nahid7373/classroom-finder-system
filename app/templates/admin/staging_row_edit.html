@@ -1,5 +1,7 @@
 {% extends "layout/base.html" %}
 
+{% block title %}Edit Routine Row | Classroom Finder{% endblock %}
+
 {% block content %}
 <div class="container py-4">
 
@@ -19,8 +21,9 @@
                 {{ form.hidden_tag() }}
 
                 {% if form.errors %}
-                <div class="alert alert-danger">
+                <div class="alert alert-danger" role="alert">
                     <strong>
+                        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                         Please correct the following:
                     </strong>
 
@@ -30,6 +33,7 @@
 
                         {% for error in errors %}
                         <li>
+                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                             {{
                             form[field_name]
                             .label.text

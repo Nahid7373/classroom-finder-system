@@ -1,6 +1,6 @@
 {% extends "layout/base.html" %}
 
-{% block title %}Routine Imports{% endblock %}
+{% block title %}Routine Imports | Classroom Finder{% endblock %}
 
 {% block content %}
 
@@ -19,23 +19,40 @@
 
     </div>
 
+    <div class="admin-table-search mb-3">
+        <label for="routineImportSearch" class="form-label fw-semibold">
+            Search imports
+        </label>
+        <input type="search"
+               class="form-control"
+               id="routineImportSearch"
+               data-table-filter="routineImportsTable"
+               placeholder="Search by file or status"
+               autocomplete="off">
+        <span class="visually-hidden"
+              id="routineImportSearchStatus"
+              aria-live="polite"></span>
+    </div>
+
     <div class="table-responsive">
 
-        <table class="table table-bordered table-hover align-middle">
+        <table class="table table-bordered table-hover align-middle"
+               id="routineImportsTable">
+            <caption class="visually-hidden">Uploaded routine imports</caption>
 
             <thead>
 
                 <tr>
 
-                    <th>ID</th>
+                    <th scope="col">ID</th>
 
-                    <th>File</th>
+                    <th scope="col">File</th>
 
-                    <th>Status</th>
+                    <th scope="col">Status</th>
 
-                    <th>Uploaded At</th>
+                    <th scope="col">Uploaded At</th>
 
-                    <th>Actions</th>
+                    <th scope="col">Actions</th>
 
                 </tr>
 
@@ -124,11 +141,7 @@
                                         import_id=item.id
                                     ) }}"
                                     class="d-inline"
-                                    onsubmit="return confirm(
-                                        'Unpublish this routine? '
-                                        + 'The live classes will be removed, '
-                                        + 'but review rows will be kept.'
-                                    );"
+                                    data-confirm-message="Unpublish this routine? The live classes will be removed, but review rows will be kept."
                                 >
 
                                     {{ unpublish_form.hidden_tag() }}
@@ -151,11 +164,7 @@
                                         import_id=item.id
                                     ) }}"
                                     class="d-inline"
-                                    onsubmit="return confirm(
-                                        'Reprocess this routine? '
-                                        + 'Existing review rows will '
-                                        + 'be replaced.'
-                                    );"
+                                    data-confirm-message="Reprocess this routine? Existing review rows will be replaced."
                                 >
 
                                     {{ reprocess_form.hidden_tag() }}

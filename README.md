@@ -61,6 +61,7 @@ Students can:
 - Use Classroom Finder to locate free or occupied classrooms
 - Check room availability for 30, 60, or 90 minutes
 - See next-class / free-until information
+- Opt in to browser reminders before scheduled classes
 
 ### Teachers
 
@@ -74,6 +75,7 @@ Teachers can:
 - View a personalized weekly routine
 - See student department/batch/section information for classes
 - Use Classroom Finder
+- Opt in to browser reminders before scheduled classes
 
 ### Administrators
 
@@ -161,6 +163,7 @@ Routine formats can differ between departments, so department-specific parser lo
 - Flask-Migrate
 - Flask-Login
 - Flask-WTF
+- pywebpush for browser class reminders
 - PyMySQL
 
 ### Database
@@ -306,6 +309,7 @@ http://127.0.0.1:5000/
 /student/my-routine     Student weekly routine
 /student/classroom-finder
                         Classroom finder
+/notifications          Class reminder settings
 
 /teacher/dashboard      Teacher dashboard
 /teacher/my-routine     Teacher weekly routine
@@ -321,6 +325,50 @@ http://127.0.0.1:5000/
 
 Route names may evolve during future development; use `flask --app run.py routes` to print the exact current route table.
 
+## Browser Class Reminders
+
+Students and teachers can opt in from **Class reminders** in their account menu.
+They choose a lead time of 5, 10, 15, or 30 minutes. Reminders use the published
+routine and the configured campus timezone (`Asia/Dhaka` by default). Push
+messages avoid including course, room, or other schedule details on a lock screen.
+
+Browser push requires HTTPS in production; localhost is suitable for development.
+Generate a VAPID key pair once after installing the project dependencies:
+
+```powershell
+python scripts/generate_vapid_keys.py
+```
+
+The script writes the private key under the ignored `instance` directory and
+prints the public key. Keep the private key out of source control. Configure
+these values in the deployment environment (use the actual absolute private-key
+path and a real maintainer contact):
+
+```env
+APP_TIMEZONE=Asia/Dhaka
+VAPID_PUBLIC_KEY=<generated-public-key>
+VAPID_PRIVATE_KEY=<absolute-path-to-vapid_private.pem>
+VAPID_SUBJECT=mailto:<maintainer-email>
+```
+
+Apply the database migration after deploying the code:
+
+```powershell
+flask --app run.py db upgrade
+```
+
+Run one scheduler instance once per minute using the host's cron or scheduled
+task service:
+
+```text
+flask --app run.py dispatch-class-reminders
+```
+
+Do not run the scheduler as an in-process web-server timer. Reminders are
+retried during the five minutes after their scheduled send time; longer
+scheduler outages may cause them to be skipped. Reminders for classes that
+have already started are not sent.
+
 ## Security and Reliability
 
 Implemented safeguards include:
@@ -329,6 +377,8 @@ Implemented safeguards include:
 - Flask-Login authentication
 - Role-based route protection
 - CSRF protection through Flask-WTF forms
+- CSRF validation for browser reminder actions
+- Allowlisted push-service endpoints and duplicate-delivery records
 - Disabled-account support
 - Safe delete rules for referenced academic data
 - Active semester control

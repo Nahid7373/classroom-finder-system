@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "macros/components.html" import render_field %}
 
 {% block title %}
 Profile | Classroom Finder
@@ -173,33 +174,22 @@ Profile | Classroom Finder
                     <div class="row g-3">
 
                         <div class="col-md-6">
-                            {{ academic_form.department_id.label(
-                                class="form-label fw-semibold"
-                            ) }}
-
-                            {{ academic_form.department_id(
-                                class="form-select"
+                            {{ render_field(
+                                academic_form.department_id,
+                                field_class="form-select"
                             ) }}
                         </div>
 
                         <div class="col-md-3">
-                            {{ academic_form.batch.label(
-                                class="form-label fw-semibold"
-                            ) }}
-
-                            {{ academic_form.batch(
-                                class="form-control",
+                            {{ render_field(
+                                academic_form.batch,
                                 placeholder="Example: 58"
                             ) }}
                         </div>
 
                         <div class="col-md-3">
-                            {{ academic_form.section.label(
-                                class="form-label fw-semibold"
-                            ) }}
-
-                            {{ academic_form.section(
-                                class="form-control",
+                            {{ render_field(
+                                academic_form.section,
                                 placeholder="Example: A"
                             ) }}
                         </div>

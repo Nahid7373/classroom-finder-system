@@ -1,3 +1,4 @@
+import click
 from flask import Flask, render_template
 
 from config import Config
@@ -29,6 +30,25 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(teacher_bp)
+
+    @app.cli.command("dispatch-class-reminders")
+    def dispatch_class_reminders():
+        from app.notifications.service import (
+            dispatch_due_reminders,
+        )
+
+        counts = dispatch_due_reminders()
+        click.echo(
+            "Class reminder dispatch: "
+            f"{counts['delivered']} delivered, "
+            f"{counts['failed']} failed, "
+            f"{counts['expired']} expired, "
+            f"{counts['skipped']} skipped."
+        )
+        if counts["failed"]:
+            raise click.ClickException(
+                f"{counts['failed']} reminder deliveries failed and may retry."
+            )
 
     @app.errorhandler(403)
     def forbidden_error(error):

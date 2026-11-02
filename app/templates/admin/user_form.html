@@ -56,11 +56,12 @@
                             ) }}
 
                             {{ form.full_name(
-                                class="form-control"
+                                class="form-control" ~ (" is-invalid" if form.full_name.errors else "")
                             ) }}
 
                             {% for error in form.full_name.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="text-danger small mt-1 form-error-message">
+                                <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                 {{ error }}
                             </div>
                             {% endfor %}
@@ -72,11 +73,12 @@
                             ) }}
 
                             {{ form.email(
-                                class="form-control"
+                                class="form-control" ~ (" is-invalid" if form.email.errors else "")
                             ) }}
 
                             {% for error in form.email.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="text-danger small mt-1 form-error-message">
+                                <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                 {{ error }}
                             </div>
                             {% endfor %}
@@ -93,7 +95,8 @@
                             ) }}
 
                             {% for error in form.role.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="text-danger small mt-1 form-error-message">
+                                <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                 {{ error }}
                             </div>
                             {% endfor %}
@@ -112,7 +115,8 @@
                                 ) }}
 
                                 {% for error in form.is_enabled.errors %}
-                                <div class="text-danger small mt-1">
+                                <div class="text-danger small mt-1 form-error-message">
+                                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                     {{ error }}
                                 </div>
                                 {% endfor %}
@@ -140,12 +144,13 @@
                                 ) }}
 
                                 {{ form.department_id(
-                                    class="form-select"
+                                    class="form-select" ~ (" is-invalid" if form.department_id.errors else "")
                                 ) }}
 
                                 {% for error in
                                     form.department_id.errors %}
-                                <div class="text-danger small mt-1">
+                                <div class="text-danger small mt-1 form-error-message">
+                                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                     {{ error }}
                                 </div>
                                 {% endfor %}
@@ -157,12 +162,13 @@
                                 ) }}
 
                                 {{ form.batch(
-                                    class="form-control",
+                                    class="form-control" ~ (" is-invalid" if form.batch.errors else ""),
                                     placeholder="e.g. 55"
                                 ) }}
 
                                 {% for error in form.batch.errors %}
-                                <div class="text-danger small mt-1">
+                                <div class="text-danger small mt-1 form-error-message">
+                                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                                     {{ error }}
                                 </div>
                                 {% endfor %}
@@ -174,9 +180,16 @@
                                 ) }}
 
                                 {{ form.section(
-                                    class="form-control",
+                                    class="form-control" ~ (" is-invalid" if form.section.errors else ""),
                                     placeholder="e.g. A"
                                 ) }}
+
+                                {% for error in form.section.errors %}
+                                <div class="text-danger small mt-1 form-error-message">
+                                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                                    {{ error }}
+                                </div>
+                                {% endfor %}
                             </div>
 
                         </div>
@@ -189,8 +202,9 @@
                             class="form-label fw-semibold"
                         ) }}
 
+                        <div class="password-field">
                         {{ form.password(
-                            class="form-control",
+                            class="form-control" ~ (" is-invalid" if form.password.errors else ""),
                             autocomplete="new-password",
                             placeholder=(
                                 "Required for a new user"
@@ -198,9 +212,17 @@
                                 else "Leave blank to keep current password"
                             )
                         ) }}
+                        <button type="button"
+                                class="password-toggle"
+                                data-password-target="{{ form.password.id }}"
+                                aria-controls="{{ form.password.id }}"
+                                aria-label="Show password"
+                                aria-pressed="false">Show</button>
+                        </div>
 
                         {% for error in form.password.errors %}
-                        <div class="text-danger small mt-1">
+                        <div class="text-danger small mt-1 form-error-message">
+                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                             {{ error }}
                         </div>
                         {% endfor %}

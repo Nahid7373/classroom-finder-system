@@ -13,6 +13,11 @@ from app.models.routine import (
     StagingRow,
     ValidationIssue,
 )
+from app.models.notifications import (
+    NotificationPreference,
+    PushSubscription,
+    ReminderDelivery,
+)
 
 
 __all__ = [
@@ -27,4 +32,7 @@ __all__ = [
     "ValidationIssue",
     "ClassEvent",
     "ClassEventAudience",
+    "NotificationPreference",
+    "PushSubscription",
+    "ReminderDelivery",
 ]

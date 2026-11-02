@@ -1,0 +1,192 @@
+{% macro weekly_routine_accordion(grouped_routine, mode='student', public_mode='student', id_prefix='weekly-routine') %}
+{% set slot_state = namespace(values=[]) %}
+{% for group in grouped_routine %}
+    {% for result in group.results %}
+        {% if result.event.start_time not in slot_state.values %}
+            {% set _ = slot_state.values.append(result.event.start_time) %}
+        {% endif %}
+    {% endfor %}
+{% endfor %}
+{% set slot_times = slot_state.values|sort %}
+
+{% if slot_times %}
+<div class="routine-week-grid d-none d-md-block table-responsive">
+    <table class="table routine-week-table mb-0">
+        <caption class="visually-hidden">Weekly timetable with class days as columns and start times as rows</caption>
+        <thead>
+            <tr>
+                <th scope="col" class="routine-week-time-heading">Time</th>
+                {% for group in grouped_routine %}
+                <th scope="col"
+                    class="routine-week-day-column routine-week-day-{{ loop.index }}{% if group.is_today %} routine-week-today-column{% endif %}">
+                    <span>{{ group.day }}</span>
+                    {% if group.is_today %}<span class="routine-today-badge">Today</span>{% endif %}
+                </th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for slot in slot_times %}
+            <tr class="routine-week-time-row">
+                <th scope="row" class="routine-week-time-heading">
+                    <time datetime="{{ slot.strftime('%H:%M') }}">{{ slot.strftime("%I:%M %p") }}</time>
+                </th>
+                {% for group in grouped_routine %}
+                <td class="routine-week-day-cell routine-week-day-{{ loop.index }}{% if group.is_today %} routine-week-today-cell{% endif %}">
+                    {% for result in group.results|sort(attribute='event.start_time') %}
+                        {% if result.event.start_time == slot %}
+                        <article class="routine-grid-class">
+                            <h3 class="routine-grid-course">{{ result.event.course_raw or "Untitled Course" }}</h3>
+                            <div class="routine-grid-meta">
+                                <span><i class="bi bi-door-open" aria-hidden="true"></i> {{ result.room_name }}</span>
+                            </div>
+                            {{ _routine_people(result, mode, public_mode) }}
+                        </article>
+                        {% endif %}
+                    {% endfor %}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="routine-empty-week d-none d-md-block">
+    <i class="bi bi-calendar2-week" aria-hidden="true"></i>
+    <p class="mb-0">No classes are scheduled this week.</p>
+</div>
+{% endif %}
+
+<div class="accordion weekly-routine routine-mobile-accordion d-md-none" id="{{ id_prefix }}">
+    {% for group in grouped_routine %}
+    {% set heading_id = id_prefix ~ '-heading-' ~ loop.index %}
+    {% set panel_id = id_prefix ~ '-day-' ~ loop.index %}
+    <div class="accordion-item {% if group.is_today %}routine-day-today{% endif %}">
+        <h2 class="accordion-header" id="{{ heading_id }}">
+            <button
+                class="accordion-button {% if not group.is_today %}collapsed{% endif %}"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#{{ panel_id }}"
+                aria-expanded="{{ 'true' if group.is_today else 'false' }}"
+                aria-controls="{{ panel_id }}">
+                <span class="fw-bold">{{ group.day }}</span>
+                {% if group.is_today %}<span class="routine-today-badge">Today</span>{% endif %}
+                <span class="badge text-bg-light border ms-auto me-2">
+                    {{ group.results|length }} class{% if group.results|length != 1 %}es{% endif %}
+                </span>
+            </button>
+        </h2>
+        <div
+            id="{{ panel_id }}"
+            class="accordion-collapse collapse {% if group.is_today %}show{% endif %}"
+            aria-labelledby="{{ heading_id }}"
+            data-bs-parent="#{{ id_prefix }}">
+            <div class="accordion-body routine-mobile-day">
+                {% if group.results %}
+                    {% for result in group.results|sort(attribute='event.start_time') %}
+                        {{ _routine_class_card(result, mode, public_mode) }}
+                    {% endfor %}
+                {% else %}
+                <p class="routine-day-empty mb-0">No classes scheduled for {{ group.day }}.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro routine_meta_line(semester, updated_at=None) %}
+{% if semester %}
+<p class="routine-meta-line">
+    Routine for <strong>{{ semester.semester_name }}</strong>
+    {% if updated_at %}
+    <span aria-hidden="true">·</span>
+    Last updated
+    <time datetime="{{ updated_at.isoformat() }}">{{ updated_at.strftime("%d %b %Y") }}</time>
+    {% endif %}
+</p>
+{% endif %}
+{% endmacro %}
+
+{% macro daily_routine_timeline(results, mode='student', title="Today's schedule", empty_message="No classes scheduled for today.", public_mode=None) %}
+<section class="card routine-today-schedule mb-4" aria-label="{{ title }}">
+    <div class="routine-today-heading">
+        <div>
+            <span class="routine-section-eyebrow">Daily schedule</span>
+            <h2>{{ title }}</h2>
+        </div>
+        <span class="routine-today-marker"><i class="bi bi-calendar-check" aria-hidden="true"></i> Today</span>
+    </div>
+    {% if results %}
+    <ol class="routine-timeline">
+        {% for result in results|sort(attribute='event.start_time') %}
+        <li class="routine-timeline-item">
+            <div class="routine-timeline-time">
+                <time datetime="{{ result.event.start_time.strftime('%H:%M') }}">{{ result.event.start_time.strftime("%I:%M %p") }}</time>
+                <span aria-hidden="true">to</span>
+                <time datetime="{{ result.event.end_time.strftime('%H:%M') }}">{{ result.event.end_time.strftime("%I:%M %p") }}</time>
+            </div>
+            <article class="routine-timeline-card">
+                <div class="routine-timeline-card-heading">
+                    <h3>{{ result.event.course_raw or "Untitled Course" }}</h3>
+                    {% if result.status is defined %}
+                    <span class="badge {{ result.badge_class }}">{{ result.status }}</span>
+                    {% endif %}
+                </div>
+                {{ _routine_people(result, mode, public_mode or mode) }}
+                <div class="routine-grid-meta">
+                    <span><i class="bi bi-door-open" aria-hidden="true"></i> {{ result.room_name }}</span>
+                    <span class="text-capitalize">{{ result.event.class_type or "Class" }}</span>
+                </div>
+            </article>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="routine-day-empty mb-0">{{ empty_message }}</p>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{% macro _routine_class_card(result, mode, public_mode) %}
+<article class="routine-class-card">
+    <div class="routine-class-card-top">
+        <time datetime="{{ result.event.start_time.strftime('%H:%M') }}">
+            {{ result.event.start_time.strftime("%I:%M %p") }}
+            – {{ result.event.end_time.strftime("%I:%M %p") }}
+        </time>
+        {% if result.status is defined %}
+        <span class="badge {{ result.badge_class }}">{{ result.status }}</span>
+        {% endif %}
+    </div>
+    <h3>{{ result.event.course_raw or "Untitled Course" }}</h3>
+    {{ _routine_people(result, mode, public_mode) }}
+    <div class="routine-grid-meta">
+        <span><i class="bi bi-door-open" aria-hidden="true"></i> {{ result.room_name }}</span>
+        <span class="text-capitalize">{{ result.event.class_type or "Class" }}</span>
+    </div>
+</article>
+{% endmacro %}
+
+{% macro _routine_people(result, mode, public_mode) %}
+{% if mode == 'teacher' or (mode == 'public' and public_mode == 'teacher') %}
+<div class="routine-people-list">
+    {% for audience in result.audiences %}
+    <span class="routine-person-chip">
+        {% if mode == 'teacher' %}{{ audience.department_code }}{% else %}{{ audience.department }}{% endif %}
+        {{ audience.batch }}{% if audience.section %} · {{ audience.section }}{% endif %}
+    </span>
+    {% else %}
+    <span class="routine-people-muted">{{ 'No audience information' if mode == 'teacher' else '—' }}</span>
+    {% endfor %}
+</div>
+{% else %}
+<p class="routine-faculty">
+    <i class="bi bi-person" aria-hidden="true"></i>
+    {{ result.event.faculty_raw or "Faculty not listed" }}
+</p>
+{% endif %}
+{% endmacro %}

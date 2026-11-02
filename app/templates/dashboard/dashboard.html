@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "macros/components.html" import page_header, stat_card, action_card %}
 
 {% block title %}
 Admin Dashboard | Classroom Finder
@@ -6,207 +7,100 @@ Admin Dashboard | Classroom Finder
 
 {% block content %}
 
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-    <div>
-        <span class="badge bg-primary-subtle text-primary mb-2">Administrator</span>
-        <h1 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}</h1>
-        <p class="text-muted mb-0">
-            Manage routines and classrooms from one place.
-        </p>
+{{ page_header(
+    title="Welcome, " ~ current_user.full_name,
+    description="Manage routines and classrooms from one place.",
+    eyebrow="Administrator"
+) }}
+
+<section class="admin-routine-operations mb-5"
+         aria-labelledby="routineOperationsHeading">
+    <div class="admin-routine-copy">
+        <span class="admin-section-eyebrow">Routine operations</span>
+        <h2 id="routineOperationsHeading">Manage published routines</h2>
+        <p>Upload a department routine or review imports and publication status.</p>
+    </div>
+    <div class="admin-routine-actions">
+        <a href="{{ url_for('admin.upload_routine') }}"
+           class="btn btn-primary">
+            <i class="bi bi-upload" aria-hidden="true"></i>
+            Upload routine
+        </a>
+        <a href="{{ url_for('admin.routine_imports') }}"
+           class="btn btn-outline-primary">
+            <i class="bi bi-calendar2-week" aria-hidden="true"></i>
+            Review imports
+        </a>
+    </div>
+</section>
+
+<section class="admin-management-section mb-5"
+         aria-labelledby="adminManagementHeading">
+    <h2 class="fw-bold mb-3" id="adminManagementHeading">Frequently used tasks</h2>
+    <div class="row g-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+        {{ action_card('door-open', 'Classrooms', 'Add, search, synchronize and safely delete rooms.', 'Manage Classrooms', url_for('admin.classrooms'), button_class='btn-success', icon_color='text-success') }}
     </div>
 
-    <a href="{{ url_for('admin.upload_routine') }}" class="btn btn-primary">
-        <i class="bi bi-upload me-1"></i>
-        Upload Routine
-    </a>
-</div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        {{ action_card('person-badge', 'Faculty & Teacher Linking', 'Connect teacher accounts with faculty records and published classes.', 'Manage Faculty', url_for('admin.faculty_members')) }}
+    </div>
 
-<div class="row g-4 mb-5">
-    <div class="col-md-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4 d-flex justify-content-between">
-                <div>
-                    <p class="text-muted mb-1">Users</p>
-                    <h3 class="fw-bold mb-0">{{ counts.users }}</h3>
-                </div>
-                <i class="bi bi-people fs-1 text-primary"></i>
+    <div class="col-12 col-sm-6 col-xl-4">
+        {{ action_card('people', 'Users', 'Manage accounts, roles, student profiles, account status and password resets.', 'Manage Users', url_for('admin.users')) }}
+    </div>
+    </div>
+</section>
+
+<section class="admin-management-section"
+         aria-labelledby="adminConfigurationHeading">
+    <h2 class="fw-bold mb-3" id="adminConfigurationHeading">Academic setup</h2>
+    <div class="row g-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+        {{ action_card('building', 'Departments', 'Add, edit, enable or disable academic departments.', 'Manage Departments', url_for('admin.departments')) }}
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-4">
+        {{ action_card('calendar3', 'Semesters', 'Create semesters and control the single active semester.', 'Manage Semesters', url_for('admin.semesters'), button_class='btn-outline-primary') }}
+    </div>
+    </div>
+</section>
+
+<section class="admin-overview mt-5" aria-labelledby="adminOverviewHeading">
+    <h2 class="fw-bold mb-4" id="adminOverviewHeading">System overview</h2>
+
+    <div class="row g-3">
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Users', counts.users, icon='people') }}
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Departments', counts.departments, icon='building') }}
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Teachers', counts.teachers, icon='person-workspace') }}
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Classrooms', counts.classrooms, icon='door-open', icon_color='text-success') }}
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Published Routines', counts.published_routines, icon='calendar2-check') }}
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="admin-stat-card">
+                {{ stat_card('Active Semester', active_semester.semester_name if active_semester else "Not set", icon='calendar-check') }}
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4 d-flex justify-content-between">
-                <div>
-                    <p class="text-muted mb-1">Departments</p>
-                    <h3 class="fw-bold mb-0">{{ counts.departments }}</h3>
-                </div>
-                <i class="bi bi-building fs-1 text-primary"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4 d-flex justify-content-between">
-                <div>
-                    <p class="text-muted mb-1">Teachers</p>
-                    <h3 class="fw-bold mb-0">{{ counts.teachers }}</h3>
-                </div>
-                <i class="bi bi-person-workspace fs-1 text-primary"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4 d-flex justify-content-between">
-                <div>
-                    <p class="text-muted mb-1">Classrooms</p>
-                    <h3 class="fw-bold mb-0">{{ counts.classrooms }}</h3>
-                </div>
-                <i class="bi bi-door-open fs-1 text-success"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4 d-flex justify-content-between">
-                <div>
-                    <p class="text-muted mb-1">Active Semester</p>
-                    <h5 class="fw-bold mb-0">
-                        {{ active_semester.semester_name if active_semester else "Not set" }}
-                    </h5>
-                </div>
-                <i class="bi bi-calendar-check fs-1 text-primary"></i>
-            </div>
-        </div>
-    </div>
-</div>
-
-<h2 class="fw-bold mb-4">Management Modules</h2>
-
-<div class="row g-4">
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-building fs-1 text-primary"></i>
-                <h4 class="mt-3">Departments</h4>
-                <p class="text-muted">
-                    Add, edit, enable or disable academic departments.
-                </p>
-                <a href="{{ url_for('admin.departments') }}"
-                   class="btn btn-primary">
-                    Manage Departments
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-calendar3 fs-1 text-success"></i>
-                <h4 class="mt-3">Semesters</h4>
-                <p class="text-muted">
-                    Create semesters and control the single active semester.
-                </p>
-                <a href="{{ url_for('admin.semesters') }}"
-                   class="btn btn-success">
-                    Manage Semesters
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-people fs-1 text-primary"></i>
-                <h4 class="mt-3">Users</h4>
-                <p class="text-muted">
-                    Manage accounts, roles, student profiles,
-                    account status and password resets.
-                </p>
-                <a href="{{ url_for('admin.users') }}"
-                   class="btn btn-primary">
-                    Manage Users
-                </a>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-door-open fs-1 text-success"></i>
-                <h4 class="mt-3">Classrooms</h4>
-                <p class="text-muted">
-                    Add, edit, search, synchronize and safely delete rooms.
-                </p>
-                <a href="{{ url_for('admin.classrooms') }}"
-                   class="btn btn-success">
-                    Manage Classrooms
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-upload fs-1 text-primary"></i>
-                <h4 class="mt-3">Routine Imports</h4>
-                <p class="text-muted">
-                    Upload, review, reprocess and publish department routines.
-                </p>
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ url_for('admin.upload_routine') }}"
-                       class="btn btn-primary">Upload</a>
-                    <a href="{{ url_for('admin.routine_imports') }}"
-                       class="btn btn-outline-primary">View Imports</a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-check2-circle fs-1 text-primary"></i>
-                <h4 class="mt-3">Published Routines</h4>
-                <p class="text-muted">
-                    {{ counts.published_routines }} routine import(s) are currently published.
-                </p>
-                <a href="{{ url_for('admin.routine_imports') }}"
-                   class="btn btn-outline-primary">
-                    Review Routine Status
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <i class="bi bi-person-badge
-                          fs-1 text-primary"></i>
-
-                <h4 class="mt-3">
-                    Faculty & Teacher Linking
-                </h4>
-
-                <p class="text-muted">
-                    Create faculty records, connect teacher
-                    accounts and synchronize published classes.
-                </p>
-
-                <a href="{{ url_for('admin.faculty_members') }}"
-                   class="btn btn-primary">
-                    Manage Faculty
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
+</section>
 
 {% endblock %}

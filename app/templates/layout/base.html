@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 
 <head>
     <meta charset="UTF-8">
@@ -7,295 +7,58 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
+    <script>
+        (function () {
+            var theme = "light";
+            try {
+                var savedTheme = window.localStorage.getItem(
+                    "classroom-finder-theme"
+                );
+                if (savedTheme === "light" || savedTheme === "dark") {
+                    theme = savedTheme;
+                } else if (window.matchMedia(
+                    "(prefers-color-scheme: dark)"
+                ).matches) {
+                    theme = "dark";
+                }
+            } catch (error) {
+                theme = window.matchMedia &&
+                    window.matchMedia("(prefers-color-scheme: dark)").matches
+                    ? "dark"
+                    : "light";
+            }
+            document.documentElement.setAttribute("data-bs-theme", theme);
+        })();
+    </script>
+
     <title>
         {% block title %}
-        Classroom Finder System
+        Classroom Finder
         {% endblock %}
     </title>
+    <meta name="description"
+          content="{% block meta_description -%}Find available campus rooms and published class routines with Classroom Finder.{%- endblock %}">
+
+    <meta name="theme-color" content="#111827">
+    <link rel="manifest"
+          href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <link rel="icon"
+          type="image/svg+xml"
+          href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon"
+          href="{{ url_for('static', filename='icons/app-icon.svg') }}">
 
     <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}"
         rel="stylesheet"
     >
 
     <link
         rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}"
     >
 
-    <style>
-        :root {
-            --app-bg: #f5f7fb;
-            --app-text: #172033;
-            --app-muted: #6b7280;
-            --app-border: #e6eaf0;
-            --app-radius: 18px;
-        }
-
-        body {
-            min-height: 100vh;
-            background:
-                radial-gradient(
-                    circle at top right,
-                    rgba(13, 110, 253, 0.08),
-                    transparent 28rem
-                ),
-                var(--app-bg);
-            color: var(--app-text);
-        }
-
-        .app-navbar {
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--app-border);
-        }
-
-        .navbar-brand {
-            letter-spacing: -0.03em;
-        }
-
-        .brand-mark {
-            width: 38px;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            background: #0d6efd;
-            color: #fff;
-            margin-right: .6rem;
-        }
-
-        .navbar .nav-link {
-            border-radius: 10px;
-            padding-left: .8rem !important;
-            padding-right: .8rem !important;
-            font-weight: 500;
-            color: #4b5563;
-        }
-
-        .navbar .nav-link:hover,
-        .navbar .nav-link.active {
-            background: #eef4ff;
-            color: #0d6efd;
-        }
-
-        .app-main {
-            min-height: calc(100vh - 155px);
-        }
-
-        .app-card,
-        .feature-card,
-        .hero-panel,
-        .result-summary {
-            background: #fff;
-            border: 1px solid var(--app-border);
-            border-radius: var(--app-radius);
-            box-shadow: 0 12px 35px rgba(23, 32, 51, .06);
-        }
-
-        .app-card {
-            overflow: hidden;
-        }
-
-        .eyebrow {
-            display: inline-block;
-            font-size: .78rem;
-            font-weight: 700;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-            color: #0d6efd;
-        }
-
-        .semester-pill {
-            display: inline-flex;
-            align-items: center;
-            padding: .65rem 1rem;
-            border: 1px solid #cfe2ff;
-            border-radius: 999px;
-            background: #eef4ff;
-            color: #0d6efd;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .hero-section {
-            padding: 4.5rem 0 3rem;
-        }
-
-        .hero-title {
-            max-width: 760px;
-            font-size: clamp(2.5rem, 6vw, 4.8rem);
-            line-height: .98;
-            letter-spacing: -0.055em;
-        }
-
-        .hero-copy {
-            max-width: 680px;
-            margin-top: 1.5rem;
-            font-size: 1.15rem;
-            color: var(--app-muted);
-        }
-
-        .hero-panel {
-            padding: 2rem;
-        }
-
-        .hero-icon,
-        .feature-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: #eef4ff;
-            color: #0d6efd;
-        }
-
-        .hero-icon {
-            width: 72px;
-            height: 72px;
-            border-radius: 22px;
-            font-size: 2rem;
-        }
-
-        .hero-points {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1rem 1.4rem;
-            color: var(--app-muted);
-            font-size: .92rem;
-        }
-
-        .hero-points i {
-            color: #198754;
-            margin-right: .35rem;
-        }
-
-        .feature-card {
-            height: 100%;
-            padding: 1.6rem;
-        }
-
-        .feature-card h4 {
-            margin-top: 1.1rem;
-            font-weight: 700;
-        }
-
-        .feature-card p {
-            color: var(--app-muted);
-            margin-bottom: 0;
-        }
-
-        .feature-icon {
-            width: 50px;
-            height: 50px;
-            border-radius: 15px;
-            font-size: 1.35rem;
-        }
-
-        .routine-type-switch {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .7rem;
-        }
-
-        .teacher-result-card {
-            display: flex;
-            align-items: center;
-            gap: .9rem;
-            padding: 1rem;
-            border: 1px solid var(--app-border);
-            border-radius: 14px;
-            text-decoration: none;
-            transition: .18s ease;
-        }
-
-        .teacher-result-card:hover {
-            transform: translateY(-2px);
-            border-color: #b6d4fe;
-            box-shadow: 0 10px 25px rgba(13, 110, 253, .08);
-        }
-
-        .teacher-avatar {
-            width: 44px;
-            height: 44px;
-            flex: 0 0 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 13px;
-            background: #eef4ff;
-            color: #0d6efd;
-            font-weight: 800;
-        }
-
-        .result-summary {
-            padding: 1.3rem 1.5rem;
-        }
-
-        .routine-count {
-            min-width: 140px;
-            padding: .75rem 1rem;
-            border-radius: 14px;
-            background: #eef4ff;
-            color: #0d6efd;
-            text-align: center;
-        }
-
-        .routine-table thead th {
-            background: #f8fafc;
-            color: #667085;
-            font-size: .78rem;
-            text-transform: uppercase;
-            letter-spacing: .04em;
-            border-bottom: 1px solid var(--app-border);
-        }
-
-        .routine-table td,
-        .routine-table th {
-            padding: 1rem 1.1rem;
-        }
-
-        .room-chip {
-            display: inline-flex;
-            align-items: center;
-            padding: .35rem .65rem;
-            border-radius: 9px;
-            background: #f3f4f6;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .dropdown-menu {
-            border: 1px solid var(--app-border);
-            border-radius: 14px;
-            box-shadow: 0 12px 30px rgba(23, 32, 51, .10);
-            padding: .5rem;
-        }
-
-        .dropdown-item {
-            border-radius: 9px;
-            padding: .55rem .75rem;
-        }
-
-        .app-footer {
-            border-top: 1px solid var(--app-border);
-            background: #fff;
-        }
-
-        @media (max-width: 991.98px) {
-            .navbar-nav {
-                padding-top: 1rem;
-            }
-
-            .navbar .nav-link {
-                margin-bottom: .25rem;
-            }
-
-            .hero-section {
-                padding-top: 2.5rem;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 
     {% block head %}
     {% endblock %}
@@ -303,15 +66,29 @@
 
 <body>
 
+    <a href="#main" class="skip-link">
+        Skip to main content
+    </a>
+
     <nav class="navbar navbar-expand-lg app-navbar sticky-top">
         <div class="container">
 
             <a class="navbar-brand fw-bold d-flex align-items-center"
                href="{{ url_for('main.home') }}">
-                <span class="brand-mark">
-                    <i class="bi bi-buildings"></i>
+                <span class="brand-mark" aria-hidden="true">
+                    <svg class="brand-mark-svg"
+                         xmlns="http://www.w3.org/2000/svg"
+                         viewBox="0 0 48 48"
+                         focusable="false">
+                        <rect width="48" height="48" rx="14"
+                              fill="var(--color-primary)"/>
+                        <path d="M12 39V19l12-8 12 8v20h-9V27h-6v12h-9Z"
+                              fill="var(--color-surface)"/>
+                        <path d="M18 21h3v3h-3zm9 0h3v3h-3z"
+                              fill="var(--color-primary)"/>
+                    </svg>
                 </span>
-                Classroom Finder
+                <span class="brand-name">Classroom Finder</span>
             </a>
 
             <button
@@ -350,6 +127,18 @@
                            href="{{ url_for('main.routine_search') }}">
                             Routine Search
                         </a>
+                    </li>
+
+                    <li class="nav-item ms-lg-2">
+                        <button class="btn btn-outline-secondary theme-toggle"
+                                type="button"
+                                id="themeToggle"
+                                aria-label="Switch to dark mode"
+                                aria-pressed="false">
+                            <i class="bi bi-moon-stars"
+                               aria-hidden="true"></i>
+                            <span>Dark mode</span>
+                        </button>
                     </li>
 
                     {% if current_user.is_authenticated %}
@@ -498,9 +287,10 @@
                             <a class="nav-link dropdown-toggle"
                                href="#"
                                role="button"
-                               data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle me-1"></i>
-                                {{ current_user.full_name }}
+                               data-bs-toggle="dropdown"
+                               aria-expanded="false">
+                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
+                                <span class="navbar-account-name">{{ current_user.full_name }}</span>
                             </a>
 
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -511,6 +301,15 @@
                                         Profile
                                     </a>
                                 </li>
+                                {% if current_user.role in ['student', 'teacher'] %}
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('auth.notifications') }}">
+                                        <i class="bi bi-bell me-2" aria-hidden="true"></i>
+                                        Class reminders
+                                    </a>
+                                </li>
+                                {% endif %}
 
                                 <li><hr class="dropdown-divider"></li>
 
@@ -548,7 +347,130 @@
         </div>
     </nav>
 
-    <main class="container py-4 py-lg-5 app-main">
+    <div class="app-content-shell container{% if current_user.is_authenticated %} app-content-shell-auth{% endif %}">
+        {% if current_user.is_authenticated %}
+        <aside class="app-sidebar" aria-label="Main navigation">
+            <a class="app-sidebar-brand"
+               href="{{ url_for('main.home') }}">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg class="brand-mark-svg"
+                         xmlns="http://www.w3.org/2000/svg"
+                         viewBox="0 0 48 48"
+                         focusable="false">
+                        <rect width="48" height="48" rx="14"
+                              fill="var(--color-primary)"/>
+                        <path d="M12 39V19l12-8 12 8v20h-9V27h-6v12h-9Z"
+                              fill="var(--color-surface)"/>
+                        <path d="M18 21h3v3h-3zm9 0h3v3h-3z"
+                              fill="var(--color-primary)"/>
+                    </svg>
+                </span>
+                <span>Classroom Finder</span>
+            </a>
+            <span class="app-sidebar-label">Workspace</span>
+            <nav aria-label="Workspace">
+                <ul class="app-sidebar-nav">
+                    {% if current_user.role == "admin" %}
+                    <li>
+                        <a href="{{ url_for('admin.dashboard') }}"
+                           {% if request.endpoint == 'admin.dashboard' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            Dashboard
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('admin.routine_imports') }}"
+                           {% if request.endpoint in ['admin.routine_imports', 'admin.review_routine', 'admin.upload_routine'] %}aria-current="page"{% endif %}>
+                            <i class="bi bi-calendar2-week" aria-hidden="true"></i>
+                            Imports
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('admin.users') }}"
+                           {% if request.endpoint in ['admin.users', 'admin.create_user', 'admin.edit_user'] %}aria-current="page"{% endif %}>
+                            <i class="bi bi-people" aria-hidden="true"></i>
+                            Users
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('admin.classrooms') }}"
+                           {% if request.endpoint in ['admin.classrooms', 'admin.create_classroom', 'admin.edit_classroom'] %}aria-current="page"{% endif %}>
+                            <i class="bi bi-door-open" aria-hidden="true"></i>
+                            Rooms
+                        </a>
+                    </li>
+                    {% elif current_user.role == "teacher" %}
+                    <li>
+                        <a href="{{ url_for('teacher.dashboard') }}"
+                           {% if request.endpoint == 'teacher.dashboard' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            Dashboard
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('teacher.my_routine') }}"
+                           {% if request.endpoint == 'teacher.my_routine' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-calendar3" aria-hidden="true"></i>
+                            My routine
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('student.classroom_finder') }}"
+                           {% if request.endpoint == 'student.classroom_finder' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-door-open" aria-hidden="true"></i>
+                            Find a room
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('auth.notifications') }}"
+                           {% if request.endpoint == 'auth.notifications' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-bell" aria-hidden="true"></i>
+                            Class reminders
+                        </a>
+                    </li>
+                    {% else %}
+                    <li>
+                        <a href="{{ url_for('student.dashboard') }}"
+                           {% if request.endpoint == 'student.dashboard' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            Dashboard
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('student.my_routine') }}"
+                           {% if request.endpoint == 'student.my_routine' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-calendar3" aria-hidden="true"></i>
+                            My routine
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('student.classroom_finder') }}"
+                           {% if request.endpoint == 'student.classroom_finder' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-door-open" aria-hidden="true"></i>
+                            Find a room
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('auth.notifications') }}"
+                           {% if request.endpoint == 'auth.notifications' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-bell" aria-hidden="true"></i>
+                            Class reminders
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li>
+                        <a href="{{ url_for('main.routine_search') }}"
+                           {% if request.endpoint == 'main.routine_search' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            Routine search
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+        {% endif %}
+
+        <main id="main" tabindex="-1" class="app-main py-4 py-lg-5">
 
         {% with messages =
             get_flashed_messages(
@@ -556,11 +478,21 @@
             )
         %}
             {% for category, message in messages %}
-            <div class="alert alert-{{ category }}
+            {% set alert_type = 'danger' if category in ['error', 'danger'] else category if category in ['success', 'warning', 'info'] else 'info' %}
+            {% set alert_icons = {
+                'success': 'check-circle-fill',
+                'warning': 'exclamation-triangle-fill',
+                'danger': 'exclamation-octagon-fill',
+                'info': 'info-circle-fill'
+            } %}
+            <div class="alert alert-{{ alert_type }}
                         alert-dismissible fade show
                         shadow-sm border-0"
-                 role="alert">
+                 role="alert"
+                 {% if alert_type != 'danger' %}data-auto-dismiss="true"{% endif %}>
 
+                <i class="bi bi-{{ alert_icons[alert_type] }} me-2"
+                   aria-hidden="true"></i>
                 {{ message }}
 
                 <button
@@ -576,28 +508,59 @@
         {% block content %}
         {% endblock %}
 
-    </main>
+        </main>
+    </div>
 
     <footer class="app-footer py-4 mt-4">
-        <div class="container d-flex flex-column
+        <div class="container app-footer-content d-flex flex-column
                     flex-md-row justify-content-between
                     align-items-center gap-2">
-
-            <div class="fw-semibold">
-                Classroom Finder System
-            </div>
-
-            <div class="text-muted small">
-                Routine search · Classroom finder ·
-                Academic management
-            </div>
-
+            <a class="app-footer-report"
+               href="mailto:na458711@gmail.com">
+                <i class="bi bi-envelope" aria-hidden="true"></i>
+                Report a problem: na458711@gmail.com
+            </a>
         </div>
     </footer>
 
+    <div class="modal fade"
+         id="confirmActionModal"
+         tabindex="-1"
+         aria-labelledby="confirmActionTitle"
+         aria-describedby="confirmActionMessage"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="confirmActionTitle">
+                        Please confirm
+                    </h2>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="confirmActionMessage"></div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="btn btn-danger"
+                            id="confirmActionSubmit">
+                        Continue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script
-        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+        src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}">
     </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 
     {% block scripts %}
     {% endblock %}

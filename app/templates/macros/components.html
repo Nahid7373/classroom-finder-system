@@ -1,0 +1,190 @@
+{% macro page_header(title, description, eyebrow=None, semester=None) %}
+<header class="page-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div class="page-header-copy">
+        {% if eyebrow %}
+        <span class="page-header-eyebrow">
+            {{ eyebrow }}
+        </span>
+        {% endif %}
+
+        <h1 class="page-title fw-bold mb-1">
+            {{ title }}
+        </h1>
+
+        <p class="page-description text-muted mb-0">
+            {{ description }}
+        </p>
+    </div>
+
+    {% if semester %}
+    <span class="semester-pill">
+        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+        {{ semester.semester_name }}
+    </span>
+    {% elif caller is defined %}
+    {{ caller() }}
+    {% endif %}
+</header>
+{% endmacro %}
+
+{% macro stat_card(label, value, icon=None, icon_color='text-primary', value_class='') %}
+<div class="card stat-card h-100">
+    <div class="card-body d-flex justify-content-between">
+        <div>
+            <p class="stat-card-label mb-1">{{ label }}</p>
+            <h3 class="stat-card-value fw-bold mb-0 {{ value_class }}">{{ value }}</h3>
+        </div>
+        {% if icon %}
+        <span class="stat-card-icon {{ icon_color }}" aria-hidden="true">
+            <i class="bi bi-{{ icon }}"></i>
+        </span>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro action_card(icon, title, description, button_text, button_url, button_class='btn-primary', icon_color='text-primary', buttons=None) %}
+<article class="card action-card h-100">
+    <div class="card-body">
+        <span class="action-card-icon {{ icon_color }}" aria-hidden="true">
+            <i class="bi bi-{{ icon }}"></i>
+        </span>
+        <h2 class="action-card-title">{{ title }}</h2>
+        <p class="action-card-description text-muted">{{ description }}</p>
+        {% if buttons %}
+        <div class="action-card-actions d-flex flex-wrap gap-2">
+            {{ buttons }}
+        </div>
+        {% else %}
+        <a href="{{ button_url }}" class="btn {{ button_class }} action-card-button">
+            {{ button_text }}
+        </a>
+        {% endif %}
+    </div>
+</article>
+{% endmacro %}
+
+{# Empty State Macro #}
+{% macro empty_state(message, icon=None, action_text=None, action_url=None) %}
+<td colspan="99" class="text-center text-muted py-5">
+    {% if icon %}
+    <i class="bi bi-{{ icon }} fs-1 d-block mb-2"></i>
+    {% endif %}
+    {{ message }}
+    {% if action_text and action_url %}
+    <div class="mt-3">
+        <a href="{{ action_url }}" class="btn btn-primary">{{ action_text }}</a>
+    </div>
+    {% endif %}
+</td>
+{% endmacro %}
+
+{# Alert Banner Macro #}
+{% macro alert(message, type='info', dismissible=False, action_text=None, action_url=None, action_class='btn-primary') %}
+<div class="alert alert-{{ type }} {% if dismissible %}alert-dismissible fade show{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        {{ message | safe }}
+    </div>
+    {% if action_text and action_url %}
+    <a href="{{ action_url }}" class="btn {{ action_class }}">
+        {{ action_text }}
+    </a>
+    {% endif %}
+    {% if dismissible %}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro alert_banner(message, type='info', dismissible=False, action_text=None, action_url=None, action_class='btn-primary') %}
+{{ alert(message, type, dismissible, action_text, action_url, action_class) }}
+{% endmacro %}
+
+{# Next Class Card Macro #}
+{% macro next_class_card(next_class, route_name='student.my_routine', empty_title='No class found', empty_message='Check your academic profile or ask the admin to publish the routine.') %}
+<section class="next-class-card mb-4" aria-label="Next class">
+    <div class="next-class-copy">
+        <span class="next-class-eyebrow">
+            <i class="bi bi-stars" aria-hidden="true"></i>
+            {% if next_class %}Up next{% else %}Your schedule{% endif %}
+        </span>
+
+        {% if next_class %}
+        <h2>{{ next_class.event.course_raw or "Untitled Course" }}</h2>
+        <p class="next-class-meta">
+            <span><i class="bi bi-calendar3" aria-hidden="true"></i> {{ next_class.event.day_of_week }}</span>
+            <span><i class="bi bi-clock" aria-hidden="true"></i> {{ next_class.event.start_time.strftime("%I:%M %p") }} – {{ next_class.event.end_time.strftime("%I:%M %p") }}</span>
+            <span><i class="bi bi-door-open" aria-hidden="true"></i> Room {{ next_class.room_name }}</span>
+        </p>
+
+        {% if next_class.is_ongoing %}
+        <span class="next-class-status">In progress</span>
+        {% elif next_class.minutes_until < 60 %}
+        <span class="next-class-status">Starts in {{ next_class.minutes_until }} minute(s)</span>
+        {% else %}
+        <span class="next-class-status">{{ next_class.candidate_start.strftime("%A, %d %b") }}</span>
+        {% endif %}
+        {% else %}
+        <h2>{{ empty_title }}</h2>
+        <p class="next-class-empty-message">{{ empty_message }}</p>
+        {% endif %}
+    </div>
+
+    <a href="{{ url_for(route_name) }}" class="btn next-class-action">
+        <i class="bi bi-calendar-week" aria-hidden="true"></i>
+        View full routine
+    </a>
+</section>
+{% endmacro %}
+
+{# Form Field Macro - renders field with label and error messages #}
+{% macro render_field(field, placeholder='', field_class='form-control', label_class='form-label fw-semibold', password_toggle=False) %}
+<div class="mb-3">
+    {{ field.label(class=label_class) }}
+    {% if password_toggle %}
+    <div class="password-field">
+        {{ field(
+            class=field_class ~ (' is-invalid' if field.errors else ''),
+            placeholder=placeholder,
+            **({
+                'aria-invalid': 'true',
+                'aria-describedby': field.id ~ '-errors'
+            } if field.errors else {})
+        ) }}
+        <button type="button"
+                class="password-toggle"
+                data-password-target="{{ field.id }}"
+                aria-controls="{{ field.id }}"
+                aria-label="Show password"
+                aria-pressed="false">
+            Show
+        </button>
+    </div>
+    {% else %}
+    {{ field(
+        class=field_class ~ (' is-invalid' if field.errors else ''),
+        placeholder=placeholder,
+        **({
+            'aria-invalid': 'true',
+            'aria-describedby': field.id ~ '-errors'
+        } if field.errors else {})
+    ) }}
+    {% endif %}
+    {% if field.errors %}
+    <div id="{{ field.id }}-errors"
+         class="invalid-feedback d-block"
+         aria-live="polite">
+        {% for error in field.errors %}
+        <div class="form-error-message">
+        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+        {{ error }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro form_field(field, placeholder='', field_class='form-control', label_class='form-label fw-semibold') %}
+{{ render_field(field, placeholder, field_class, label_class) }}
+{% endmacro %}

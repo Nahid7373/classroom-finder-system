@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "macros/components.html" import page_header, empty_state %}
 
 {% block title %}
 Semester Management | Classroom Finder
@@ -6,30 +7,17 @@ Semester Management | Classroom Finder
 
 {% block content %}
 
-<div class="d-flex flex-column flex-lg-row
-            justify-content-between
-            align-items-lg-center gap-3 mb-4">
-
-    <div>
-        <span class="badge bg-primary-subtle text-primary mb-2">
-            Administrator
-        </span>
-
-        <h1 class="fw-bold mb-1">
-            Semester Management
-        </h1>
-
-        <p class="text-muted mb-0">
-            Keep one semester active for student and teacher routines.
-        </p>
-    </div>
-
+{% call page_header(
+    title="Semester Management",
+    description="Keep one semester active for student and teacher routines.",
+    eyebrow="Administrator"
+) %}
     <a href="{{ url_for('admin.create_semester') }}"
        class="btn btn-primary">
         <i class="bi bi-calendar-plus me-1"></i>
         Add Semester
     </a>
-</div>
+{% endcall %}
 
 {% if active_semester %}
 <div class="alert alert-success">
@@ -74,14 +62,15 @@ Semester Management | Classroom Finder
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Semesters and their routine data</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Semester</th>
-                        <th>Status</th>
-                        <th>Routine Imports</th>
-                        <th>Live Classes</th>
-                        <th>Created</th>
-                        <th class="text-end">Action</th>
+                        <th scope="col">Semester</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Routine Imports</th>
+                        <th scope="col">Live Classes</th>
+                        <th scope="col">Created</th>
+                        <th scope="col" class="text-end">Action</th>
                     </tr>
                 </thead>
 
@@ -138,9 +127,7 @@ Semester Management | Classroom Finder
                                           'admin.set_active_semester',
                                           semester_id=semester.id
                                       ) }}"
-                                      onsubmit="return confirm(
-                                          'Set {{ semester.semester_name }} as the active semester?'
-                                      );">
+                                      data-confirm-message="Set {{ semester.semester_name }} as the active semester?">
 
                                     {{ set_active_form.hidden_tag() }}
 
@@ -157,9 +144,7 @@ Semester Management | Classroom Finder
                                           'admin.delete_semester',
                                           semester_id=semester.id
                                       ) }}"
-                                      onsubmit="return confirm(
-                                          'Delete semester {{ semester.semester_name }}?'
-                                      );">
+                                      data-confirm-message="Delete semester {{ semester.semester_name }}?">
                                     {{ delete_form.hidden_tag() }}
 
                                     <button type="submit"
@@ -175,10 +160,7 @@ Semester Management | Classroom Finder
 
                     {% else %}
                     <tr>
-                        <td colspan="6"
-                            class="text-center text-muted py-5">
-                            No semesters found.
-                        </td>
+                        {{ empty_state('No semesters found.') }}
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "macros/components.html" import page_header, stat_card, empty_state %}
 
 {% block title %}
 Department Management | Classroom Finder
@@ -6,61 +7,27 @@ Department Management | Classroom Finder
 
 {% block content %}
 
-<div class="d-flex flex-column flex-lg-row
-            justify-content-between
-            align-items-lg-center gap-3 mb-4">
-
-    <div>
-        <span class="badge bg-primary-subtle text-primary mb-2">
-            Administrator
-        </span>
-
-        <h1 class="fw-bold mb-1">
-            Department Management
-        </h1>
-
-        <p class="text-muted mb-0">
-            Add, edit, activate or safely retire departments.
-        </p>
-    </div>
-
+{% call page_header(
+    title="Department Management",
+    description="Add, edit, activate or safely retire departments.",
+    eyebrow="Administrator"
+) %}
     <a href="{{ url_for('admin.create_department') }}"
        class="btn btn-primary">
         <i class="bi bi-building-add me-1"></i>
         Add Department
     </a>
-</div>
+{% endcall %}
 
 <div class="row g-3 mb-4">
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted">All Departments</div>
-                <div class="fs-3 fw-bold">{{ counts.all }}</div>
-            </div>
-        </div>
+        {{ stat_card('All Departments', counts.all) }}
     </div>
-
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted">Active</div>
-                <div class="fs-3 fw-bold text-success">
-                    {{ counts.active }}
-                </div>
-            </div>
-        </div>
+        {{ stat_card('Active', counts.active, value_class='text-success') }}
     </div>
-
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted">Inactive</div>
-                <div class="fs-3 fw-bold text-secondary">
-                    {{ counts.inactive }}
-                </div>
-            </div>
-        </div>
+        {{ stat_card('Inactive', counts.inactive, value_class='text-secondary') }}
     </div>
 </div>
 
@@ -119,13 +86,14 @@ Department Management | Classroom Finder
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Departments</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Code</th>
-                        <th>Department</th>
-                        <th>Status</th>
-                        <th>Used By</th>
-                        <th class="text-end">Action</th>
+                        <th scope="col">Code</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Used By</th>
+                        <th scope="col" class="text-end">Action</th>
                     </tr>
                 </thead>
 
@@ -217,9 +185,7 @@ Department Management | Classroom Finder
                                           'admin.delete_department',
                                           department_id=department.id
                                       ) }}"
-                                      onsubmit="return confirm(
-                                          'Delete department {{ department.department_code }}?'
-                                      );">
+                                      data-confirm-message="Delete department {{ department.department_code }}?">
                                     {{ delete_form.hidden_tag() }}
 
                                     <button type="submit"
@@ -235,10 +201,7 @@ Department Management | Classroom Finder
 
                     {% else %}
                     <tr>
-                        <td colspan="5"
-                            class="text-center text-muted py-5">
-                            No departments found.
-                        </td>
+                        {{ empty_state('No departments found.') }}
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}
+        Classroom Finder System
+        {% endblock %}
+    </title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
+
+    <style>
+        :root {
+            --app-bg: #f5f7fb;
+            --app-text: #172033;
+            --app-muted: #6b7280;
+            --app-border: #e6eaf0;
+            --app-radius: 18px;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(
+                    circle at top right,
+                    rgba(13, 110, 253, 0.08),
+                    transparent 28rem
+                ),
+                var(--app-bg);
+            color: var(--app-text);
+        }
+
+        .app-navbar {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--app-border);
+        }
+
+        .navbar-brand {
+            letter-spacing: -0.03em;
+        }
+
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: #0d6efd;
+            color: #fff;
+            margin-right: .6rem;
+        }
+
+        .navbar .nav-link {
+            border-radius: 10px;
+            padding-left: .8rem !important;
+            padding-right: .8rem !important;
+            font-weight: 500;
+            color: #4b5563;
+        }
+
+        .navbar .nav-link:hover,
+        .navbar .nav-link.active {
+            background: #eef4ff;
+            color: #0d6efd;
+        }
+
+        .app-main {
+            min-height: calc(100vh - 155px);
+        }
+
+        .app-card,
+        .feature-card,
+        .hero-panel,
+        .result-summary {
+            background: #fff;
+            border: 1px solid var(--app-border);
+            border-radius: var(--app-radius);
+            box-shadow: 0 12px 35px rgba(23, 32, 51, .06);
+        }
+
+        .app-card {
+            overflow: hidden;
+        }
+
+        .eyebrow {
+            display: inline-block;
+            font-size: .78rem;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: #0d6efd;
+        }
+
+        .semester-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: .65rem 1rem;
+            border: 1px solid #cfe2ff;
+            border-radius: 999px;
+            background: #eef4ff;
+            color: #0d6efd;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .hero-section {
+            padding: 4.5rem 0 3rem;
+        }
+
+        .hero-title {
+            max-width: 760px;
+            font-size: clamp(2.5rem, 6vw, 4.8rem);
+            line-height: .98;
+            letter-spacing: -0.055em;
+        }
+
+        .hero-copy {
+            max-width: 680px;
+            margin-top: 1.5rem;
+            font-size: 1.15rem;
+            color: var(--app-muted);
+        }
+
+        .hero-panel {
+            padding: 2rem;
+        }
+
+        .hero-icon,
+        .feature-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #eef4ff;
+            color: #0d6efd;
+        }
+
+        .hero-icon {
+            width: 72px;
+            height: 72px;
+            border-radius: 22px;
+            font-size: 2rem;
+        }
+
+        .hero-points {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem 1.4rem;
+            color: var(--app-muted);
+            font-size: .92rem;
+        }
+
+        .hero-points i {
+            color: #198754;
+            margin-right: .35rem;
+        }
+
+        .feature-card {
+            height: 100%;
+            padding: 1.6rem;
+        }
+
+        .feature-card h4 {
+            margin-top: 1.1rem;
+            font-weight: 700;
+        }
+
+        .feature-card p {
+            color: var(--app-muted);
+            margin-bottom: 0;
+        }
+
+        .feature-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
+            font-size: 1.35rem;
+        }
+
+        .routine-type-switch {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .7rem;
+        }
+
+        .teacher-result-card {
+            display: flex;
+            align-items: center;
+            gap: .9rem;
+            padding: 1rem;
+            border: 1px solid var(--app-border);
+            border-radius: 14px;
+            text-decoration: none;
+            transition: .18s ease;
+        }
+
+        .teacher-result-card:hover {
+            transform: translateY(-2px);
+            border-color: #b6d4fe;
+            box-shadow: 0 10px 25px rgba(13, 110, 253, .08);
+        }
+
+        .teacher-avatar {
+            width: 44px;
+            height: 44px;
+            flex: 0 0 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            background: #eef4ff;
+            color: #0d6efd;
+            font-weight: 800;
+        }
+
+        .result-summary {
+            padding: 1.3rem 1.5rem;
+        }
+
+        .routine-count {
+            min-width: 140px;
+            padding: .75rem 1rem;
+            border-radius: 14px;
+            background: #eef4ff;
+            color: #0d6efd;
+            text-align: center;
+        }
+
+        .routine-table thead th {
+            background: #f8fafc;
+            color: #667085;
+            font-size: .78rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            border-bottom: 1px solid var(--app-border);
+        }
+
+        .routine-table td,
+        .routine-table th {
+            padding: 1rem 1.1rem;
+        }
+
+        .room-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: .35rem .65rem;
+            border-radius: 9px;
+            background: #f3f4f6;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .dropdown-menu {
+            border: 1px solid var(--app-border);
+            border-radius: 14px;
+            box-shadow: 0 12px 30px rgba(23, 32, 51, .10);
+            padding: .5rem;
+        }
+
+        .dropdown-item {
+            border-radius: 9px;
+            padding: .55rem .75rem;
+        }
+
+        .app-footer {
+            border-top: 1px solid var(--app-border);
+            background: #fff;
+        }
+
+        @media (max-width: 991.98px) {
+            .navbar-nav {
+                padding-top: 1rem;
+            }
+
+            .navbar .nav-link {
+                margin-bottom: .25rem;
+            }
+
+            .hero-section {
+                padding-top: 2.5rem;
+            }
+        }
+    </style>
+
+    {% block head %}
+    {% endblock %}
+</head>
+
+<body>
+
+    <nav class="navbar navbar-expand-lg app-navbar sticky-top">
+        <div class="container">
+
+            <a class="navbar-brand fw-bold d-flex align-items-center"
+               href="{{ url_for('main.home') }}">
+                <span class="brand-mark">
+                    <i class="bi bi-buildings"></i>
+                </span>
+                Classroom Finder
+            </a>
+
+            <button
+                class="navbar-toggler"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar"
+                aria-expanded="false"
+                aria-label="Toggle navigation"
+            >
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse"
+                 id="mainNavbar">
+
+                <ul class="navbar-nav ms-auto
+                           align-items-lg-center gap-lg-1">
+
+                    <li class="nav-item">
+                        <a class="nav-link
+                           {% if request.endpoint == 'main.home' %}
+                               active
+                           {% endif %}"
+                           href="{{ url_for('main.home') }}">
+                            Home
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link
+                           {% if request.endpoint == 'main.routine_search' %}
+                               active
+                           {% endif %}"
+                           href="{{ url_for('main.routine_search') }}">
+                            Routine Search
+                        </a>
+                    </li>
+
+                    {% if current_user.is_authenticated %}
+
+                        {% if current_user.role == "admin" %}
+
+                        <li class="nav-item">
+                            <a class="nav-link
+                               {% if request.endpoint == 'admin.dashboard' %}
+                                   active
+                               {% endif %}"
+                               href="{{ url_for('admin.dashboard') }}">
+                                Dashboard
+                            </a>
+                        </li>
+
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle
+                               {% if request.blueprint == 'admin'
+                                     and request.endpoint not in
+                                     ['admin.dashboard'] %}
+                                   active
+                               {% endif %}"
+                               href="#"
+                               role="button"
+                               data-bs-toggle="dropdown">
+                                Manage
+                            </a>
+
+                            <ul class="dropdown-menu dropdown-menu-end">
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.users') }}">
+                                        <i class="bi bi-people me-2"></i>
+                                        Users
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.departments') }}">
+                                        <i class="bi bi-building me-2"></i>
+                                        Departments
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.semesters') }}">
+                                        <i class="bi bi-calendar3 me-2"></i>
+                                        Semesters
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.faculty_members') }}">
+                                        <i class="bi bi-person-badge me-2"></i>
+                                        Faculty
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.classrooms') }}">
+                                        <i class="bi bi-door-open me-2"></i>
+                                        Classrooms
+                                    </a>
+                                </li>
+
+                                <li><hr class="dropdown-divider"></li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.routine_imports') }}">
+                                        <i class="bi bi-calendar2-week me-2"></i>
+                                        Routine Imports
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('admin.upload_routine') }}">
+                                        <i class="bi bi-upload me-2"></i>
+                                        Upload Routine
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </li>
+
+                        {% elif current_user.role == "teacher" %}
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for('teacher.dashboard') }}">
+                                Dashboard
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for('teacher.my_routine') }}">
+                                My Routine
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for(
+                                   'student.classroom_finder'
+                               ) }}">
+                                Classroom Finder
+                            </a>
+                        </li>
+
+                        {% else %}
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for('student.dashboard') }}">
+                                Dashboard
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for('student.my_routine') }}">
+                                My Routine
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               href="{{ url_for(
+                                   'student.classroom_finder'
+                               ) }}">
+                                Classroom Finder
+                            </a>
+                        </li>
+
+                        {% endif %}
+
+                        <li class="nav-item dropdown ms-lg-1">
+                            <a class="nav-link dropdown-toggle"
+                               href="#"
+                               role="button"
+                               data-bs-toggle="dropdown">
+                                <i class="bi bi-person-circle me-1"></i>
+                                {{ current_user.full_name }}
+                            </a>
+
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="{{ url_for('auth.profile') }}">
+                                        <i class="bi bi-person me-2"></i>
+                                        Profile
+                                    </a>
+                                </li>
+
+                                <li><hr class="dropdown-divider"></li>
+
+                                <li>
+                                    <a class="dropdown-item text-danger"
+                                       href="{{ url_for('auth.logout') }}">
+                                        <i class="bi bi-box-arrow-right me-2"></i>
+                                        Logout
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+
+                    {% else %}
+
+                        <li class="nav-item ms-lg-2">
+                            <a class="nav-link"
+                               href="{{ url_for('auth.login') }}">
+                                Login
+                            </a>
+                        </li>
+
+                        <li class="nav-item ms-lg-1">
+                            <a class="btn btn-primary"
+                               href="{{ url_for('auth.register') }}">
+                                Register
+                            </a>
+                        </li>
+
+                    {% endif %}
+
+                </ul>
+
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 py-lg-5 app-main">
+
+        {% with messages =
+            get_flashed_messages(
+                with_categories=true
+            )
+        %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}
+                        alert-dismissible fade show
+                        shadow-sm border-0"
+                 role="alert">
+
+                {{ message }}
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"
+                ></button>
+            </div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block content %}
+        {% endblock %}
+
+    </main>
+
+    <footer class="app-footer py-4 mt-4">
+        <div class="container d-flex flex-column
+                    flex-md-row justify-content-between
+                    align-items-center gap-2">
+
+            <div class="fw-semibold">
+                Classroom Finder System
+            </div>
+
+            <div class="text-muted small">
+                Routine search · Classroom finder ·
+                Academic management
+            </div>
+
+        </div>
+    </footer>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+    {% block scripts %}
+    {% endblock %}
+</body>
+
+</html>

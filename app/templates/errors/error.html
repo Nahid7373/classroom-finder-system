@@ -1,0 +1,66 @@
+{% extends "layout/base.html" %}
+
+{% block title %}
+{{ error_title }} | Classroom Finder
+{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center py-5">
+    <div class="col-lg-7 col-xl-6">
+
+        <div class="card app-card text-center">
+            <div class="card-body p-4 p-md-5">
+
+                <div class="error-icon mx-auto mb-4 d-flex
+                            align-items-center justify-content-center
+                            rounded-4 {{ error_icon_class }}">
+                    <i class="bi bi-{{ error_icon }} fs-1"
+                       aria-hidden="true"></i>
+                </div>
+
+                <div class="{{ error_text_class }} fw-bold small
+                            text-uppercase mb-2">
+                    Error {{ error_code }}
+                </div>
+
+                <h1 class="fw-bold mb-3">
+                    {{ error_heading }}
+                </h1>
+
+                <p class="text-muted mb-4">
+                    {{ error_message }}
+                </p>
+
+                <div class="d-flex flex-wrap
+                            justify-content-center gap-2">
+                    <a href="{{ url_for('main.home') }}"
+                       class="btn btn-primary">
+                        <i class="bi bi-house me-1"
+                           aria-hidden="true"></i>
+                        Back to Home
+                    </a>
+
+                    {% if error_secondary_endpoint %}
+                    <a href="{{ url_for(error_secondary_endpoint) }}"
+                       class="btn btn-outline-primary">
+                        {{ error_secondary_label }}
+                    </a>
+                    {% elif error_retry %}
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            onclick="window.location.reload();">
+                        <i class="bi bi-arrow-clockwise me-1"
+                           aria-hidden="true"></i>
+                        Try Again
+                    </button>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

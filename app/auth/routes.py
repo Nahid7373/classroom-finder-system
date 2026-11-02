@@ -1,6 +1,8 @@
 from flask import (
     Blueprint,
+    abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -12,15 +14,32 @@ from flask_login import (
     login_user,
     logout_user,
 )
+from flask_wtf.csrf import validate_csrf
+from sqlalchemy.exc import IntegrityError
+from wtforms.validators import ValidationError
 
 from app.auth.forms import (
     AcademicProfileForm,
     ChangePasswordForm,
     LoginForm,
+    NotificationPreferencesForm,
     RegistrationForm,
 )
 from app.extensions import db
-from app.models import Department, Faculty, User
+from app.models import (
+    Department,
+    Faculty,
+    NotificationPreference,
+    PushSubscription,
+    ReminderDelivery,
+    User,
+)
+from app.notifications.service import (
+    MAX_SUBSCRIPTIONS_PER_USER,
+    LEAD_MINUTES,
+    is_push_configured,
+    parse_push_subscription,
+)
 
 
 auth_bp = Blueprint(
@@ -244,10 +263,11 @@ def register():
                 automatically_linked = True
 
             db.session.commit()
-
-        except Exception:
+        except IntegrityError:
             db.session.rollback()
-            raise
+            return jsonify(
+                error="This browser could not be linked. Please try again."
+            ), 409
 
         if automatically_linked:
             flash(
@@ -470,6 +490,222 @@ def profile():
         academic_form=academic_form,
         department=department,
     )
+
+
+def _require_routine_reminder_role():
+    if (
+        not current_user.is_enabled
+        or current_user.role not in ("student", "teacher")
+    ):
+        abort(403)
+
+
+def _validate_push_csrf():
+    try:
+        validate_csrf(
+            request.headers.get("X-CSRFToken")
+        )
+    except ValidationError:
+        return jsonify(
+            error="Your session token expired. Refresh the page and try again."
+        ), 400
+    return None
+
+
+def _push_is_configured():
+    return is_push_configured()
+
+
+@auth_bp.route(
+    "/notifications",
+    methods=["GET", "POST"],
+)
+@login_required
+def notifications():
+    _require_routine_reminder_role()
+    form = NotificationPreferencesForm()
+    preference = db.session.get(
+        NotificationPreference,
+        current_user.id,
+    )
+
+    if form.validate_on_submit():
+        if preference is None:
+            preference = NotificationPreference(
+                user_id=current_user.id,
+            )
+            db.session.add(preference)
+
+        form.lead_minutes.choices = [
+            (minutes, f"{minutes} minutes")
+            for minutes in LEAD_MINUTES
+        ]
+        preference.lead_minutes = form.lead_minutes.data
+        db.session.commit()
+        flash(
+            "Your reminder timing was saved.",
+            "success",
+        )
+        return redirect(url_for("auth.notifications"))
+
+    form.lead_minutes.choices = [
+        (minutes, f"{minutes} minutes")
+        for minutes in LEAD_MINUTES
+    ]
+    if request.method == "GET":
+        form.lead_minutes.data = (
+            preference.lead_minutes
+            if preference is not None
+            else 15
+        )
+
+    subscription_count = PushSubscription.query.filter_by(
+        user_id=current_user.id
+    ).count()
+
+    return render_template(
+        "auth/notifications.html",
+        form=form,
+        push_configured=_push_is_configured(),
+        reminders_enabled=bool(
+            preference is not None
+            and preference.enabled
+            and subscription_count
+        ),
+        subscription_count=subscription_count,
+    )
+
+
+@auth_bp.route(
+    "/notifications/subscriptions",
+    methods=["POST"],
+)
+@login_required
+def save_notification_subscription():
+    _require_routine_reminder_role()
+    csrf_error = _validate_push_csrf()
+    if csrf_error is not None:
+        return csrf_error
+
+    if not _push_is_configured():
+        return jsonify(
+            error="Browser reminders are not configured on this server."
+        ), 503
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(
+            error="A browser subscription is required."
+        ), 400
+
+    try:
+        subscription_data = parse_push_subscription(
+            payload.get("subscription")
+        )
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
+    lead_minutes = payload.get("lead_minutes")
+    if (
+        type(lead_minutes) is not int
+        or lead_minutes not in LEAD_MINUTES
+    ):
+        return jsonify(
+            error="Choose a valid reminder time."
+        ), 400
+
+    subscription = PushSubscription.query.filter_by(
+        endpoint_hash=subscription_data["endpoint_hash"]
+    ).first()
+    if (
+        subscription is not None
+        and subscription.user_id != current_user.id
+    ):
+        return jsonify(
+            error="This browser is already linked to another account."
+        ), 409
+
+    if subscription is None:
+        subscription_count = PushSubscription.query.filter_by(
+            user_id=current_user.id
+        ).count()
+        if subscription_count >= MAX_SUBSCRIPTIONS_PER_USER:
+            return jsonify(
+                error="Remove a browser before adding another one."
+            ), 409
+        subscription = PushSubscription(
+            user_id=current_user.id,
+            endpoint=subscription_data["endpoint"],
+            endpoint_hash=subscription_data["endpoint_hash"],
+            p256dh=subscription_data["p256dh"],
+            auth=subscription_data["auth"],
+        )
+        db.session.add(subscription)
+    else:
+        subscription.endpoint = subscription_data["endpoint"]
+        subscription.p256dh = subscription_data["p256dh"]
+        subscription.auth = subscription_data["auth"]
+
+    preference = db.session.get(
+        NotificationPreference,
+        current_user.id,
+    )
+    if preference is None:
+        preference = NotificationPreference(
+            user_id=current_user.id,
+            enabled=True,
+            lead_minutes=lead_minutes,
+        )
+        db.session.add(preference)
+    else:
+        preference.enabled = True
+        preference.lead_minutes = lead_minutes
+
+    db.session.commit()
+
+    return jsonify(
+        message="Class reminders are enabled on this browser."
+    ), 200
+
+
+@auth_bp.route(
+    "/notifications/disable",
+    methods=["POST"],
+)
+@login_required
+def disable_notification_reminders():
+    _require_routine_reminder_role()
+    csrf_error = _validate_push_csrf()
+    if csrf_error is not None:
+        return csrf_error
+
+    subscription_ids = [
+        row[0]
+        for row in db.session.query(PushSubscription.id)
+        .filter_by(user_id=current_user.id)
+        .all()
+    ]
+    if subscription_ids:
+        ReminderDelivery.query.filter(
+            ReminderDelivery.push_subscription_id.in_(
+                subscription_ids
+            )
+        ).delete(synchronize_session=False)
+        PushSubscription.query.filter(
+            PushSubscription.id.in_(subscription_ids)
+        ).delete(synchronize_session=False)
+
+    preference = db.session.get(
+        NotificationPreference,
+        current_user.id,
+    )
+    if preference is not None:
+        preference.enabled = False
+
+    db.session.commit()
+    return jsonify(
+        message="Class reminders are disabled on your browsers."
+    ), 200
 
 
 @auth_bp.route(

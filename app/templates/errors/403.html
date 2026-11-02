@@ -1,70 +1,23 @@
-{% extends "layout/base.html" %}
+{% set error_code = 403 %}
+{% set error_title = "Access Denied" %}
+{% set error_heading = "Access Denied" %}
+{% set error_message = "You are signed in, but your account does not have permission to open this page." %}
+{% set error_icon = "shield-lock" %}
+{% set error_icon_class = "bg-danger-subtle text-danger" %}
+{% set error_text_class = "text-danger" %}
+{% set error_secondary_endpoint = none %}
+{% set error_secondary_label = none %}
+{% set error_retry = false %}
 
-{% block title %}
-Access Denied | Classroom Finder
-{% endblock %}
+{% if current_user.is_authenticated %}
+    {% if current_user.role == "admin" %}
+        {% set error_secondary_endpoint = "admin.dashboard" %}
+    {% elif current_user.role == "teacher" %}
+        {% set error_secondary_endpoint = "teacher.dashboard" %}
+    {% else %}
+        {% set error_secondary_endpoint = "student.dashboard" %}
+    {% endif %}
+    {% set error_secondary_label = "Dashboard" %}
+{% endif %}
 
-{% block content %}
-
-<div class="row justify-content-center py-5">
-    <div class="col-lg-7 col-xl-6">
-
-        <div class="card app-card text-center">
-            <div class="card-body p-5">
-
-                <div class="mx-auto mb-4 d-flex
-                            align-items-center justify-content-center
-                            rounded-4 bg-danger-subtle text-danger"
-                     style="width: 76px; height: 76px;">
-                    <i class="bi bi-shield-lock fs-1"></i>
-                </div>
-
-                <div class="text-danger fw-bold small
-                            text-uppercase mb-2">
-                    Error 403
-                </div>
-
-                <h1 class="fw-bold mb-3">
-                    Access Denied
-                </h1>
-
-                <p class="text-muted mb-4">
-                    You are signed in, but your account does not
-                    have permission to open this page.
-                </p>
-
-                <div class="d-flex flex-wrap
-                            justify-content-center gap-2">
-                    <a href="{{ url_for('main.home') }}"
-                       class="btn btn-primary">
-                        <i class="bi bi-house me-1"></i>
-                        Back to Home
-                    </a>
-
-                    {% if current_user.is_authenticated %}
-                        {% if current_user.role == "admin" %}
-                        <a href="{{ url_for('admin.dashboard') }}"
-                           class="btn btn-outline-primary">
-                            Dashboard
-                        </a>
-                        {% elif current_user.role == "teacher" %}
-                        <a href="{{ url_for('teacher.dashboard') }}"
-                           class="btn btn-outline-primary">
-                            Dashboard
-                        </a>
-                        {% else %}
-                        <a href="{{ url_for('student.dashboard') }}"
-                           class="btn btn-outline-primary">
-                            Dashboard
-                        </a>
-                        {% endif %}
-                    {% endif %}
-                </div>
-
-            </div>
-        </div>
-
-    </div>
-</div>
-
-{% endblock %}
+{% include "errors/error.html" %}

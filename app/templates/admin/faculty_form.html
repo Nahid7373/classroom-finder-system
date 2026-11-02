@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "macros/components.html" import render_field %}
 
 {% block title %}
 {{ page_title }} | Classroom Finder
@@ -28,57 +29,25 @@
 
                     {{ form.hidden_tag() }}
 
-                    <div class="mb-3">
-                        {{ form.department_id.label(
-                            class="form-label fw-semibold"
-                        ) }}
+                    {{ render_field(
+                        form.department_id,
+                        field_class="form-select"
+                    ) }}
 
-                        {{ form.department_id(
-                            class="form-select"
-                        ) }}
-                    </div>
+                    {{ render_field(form.short_name, placeholder="Example: SKS") }}
 
-                    <div class="mb-3">
-                        {{ form.short_name.label(
-                            class="form-label fw-semibold"
-                        ) }}
-
-                        {{ form.short_name(
-                            class="form-control",
-                            placeholder="Example: SKS"
-                        ) }}
-
-                        {% for error in form.short_name.errors %}
-                        <div class="text-danger small mt-1">
-                            {{ error }}
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    <div class="mb-3">
-                        {{ form.full_name.label(
-                            class="form-label fw-semibold"
-                        ) }}
-
-                        {{ form.full_name(
-                            class="form-control",
-                            placeholder="Optional"
-                        ) }}
-                    </div>
+                    {{ render_field(
+                        form.full_name,
+                        placeholder="Optional"
+                    ) }}
 
                     <div class="mb-4">
-                        {{ form.teacher_email.label(
-                            class="form-label fw-semibold"
-                        ) }}
+                        {{ form.teacher_email.label(class="form-label fw-semibold") }}
+                        {{ form.teacher_email(class="form-control" ~ (" is-invalid" if form.teacher_email.errors else ""), placeholder="teacher@example.com") }}
 
-                        {{ form.teacher_email(
-                            class="form-control",
-                            placeholder="teacher@example.com"
-                        ) }}
-
-                        {% for error in
-                            form.teacher_email.errors %}
-                        <div class="text-danger small mt-1">
+                        {% for error in form.teacher_email.errors %}
+                        <div class="text-danger small mt-1 form-error-message">
+                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
                             {{ error }}
                         </div>
                         {% endfor %}
@@ -91,13 +60,9 @@
                     </div>
 
                     <div class="d-flex gap-2">
-                        {{ form.submit(
-                            class="btn btn-primary"
-                        ) }}
+                        {{ form.submit(class="btn btn-primary") }}
 
-                        <a href="{{ url_for(
-                                'admin.faculty_members'
-                            ) }}"
+                        <a href="{{ url_for('admin.faculty_members') }}"
                            class="btn btn-outline-secondary">
                             Cancel
                         </a>

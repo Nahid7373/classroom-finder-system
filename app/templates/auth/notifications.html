@@ -1,0 +1,99 @@
+{% extends "layout/base.html" %}
+
+{% block title %}Class reminders | Classroom Finder{% endblock %}
+{% block meta_description %}Choose when Classroom Finder reminds you about your scheduled classes.{% endblock %}
+
+{% block content %}
+<section class="notification-settings card border-0 shadow-sm">
+    <div class="card-body p-4 p-lg-5">
+        <p class="eyebrow mb-2">Your schedule</p>
+        <h1 class="h2 mb-2">Class reminders</h1>
+        <p class="text-muted mb-4">
+            Get a browser notification before a class in your published routine.
+            Reminders are optional and can be turned off at any time.
+        </p>
+
+        {% if reminders_enabled %}
+        <div class="alert alert-success" role="status">
+            <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+            Reminders are on for {{ subscription_count }}
+            {% if subscription_count == 1 %}browser{% else %}browsers{% endif %}.
+        </div>
+        {% else %}
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
+            Reminders are off. Choose a lead time, then enable them on this browser.
+        </div>
+        {% endif %}
+
+        <div class="row g-4">
+            <div class="col-12 col-md-6">
+                <h2 class="h5">Reminder timing</h2>
+                <p class="text-muted">
+                    Choose how early to be notified before each scheduled class.
+                </p>
+                <form method="post" class="notification-preference-form">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.lead_minutes.label(class="form-label") }}
+                        {{ form.lead_minutes(class="form-select", autocomplete="off") }}
+                        {% for error in form.lead_minutes.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {{ form.submit(class="btn btn-outline-primary") }}
+                </form>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="notification-browser-panel border rounded-3 p-3 h-100">
+                <h2 class="h5">This browser</h2>
+                {% if push_configured %}
+                <p class="text-muted">
+                    Allow browser notifications so reminders can arrive while
+                    Classroom Finder is closed.
+                </p>
+                <div id="notificationSettings"
+                     data-csrf-token="{{ form.csrf_token.data }}"
+                     data-subscribe-url="{{ url_for('auth.save_notification_subscription') }}"
+                     data-disable-url="{{ url_for('auth.disable_notification_reminders') }}"
+                     data-service-worker-url="{{ url_for('static', filename='service-worker.js') }}"
+                     data-vapid-public-key="{{ config['VAPID_PUBLIC_KEY'] }}">
+                    <button class="btn btn-primary"
+                            type="button"
+                            id="enableClassReminders">
+                        <i class="bi bi-bell me-2" aria-hidden="true"></i>
+                        Enable browser reminders
+                    </button>
+                    <button class="btn btn-outline-secondary mt-2"
+                            type="button"
+                            id="disableClassReminders"
+                            {% if not reminders_enabled %}hidden{% endif %}>
+                        Turn off reminders
+                    </button>
+                    <p class="small text-muted mt-3 mb-0"
+                       id="notificationStatus"
+                       role="status"
+                       aria-live="polite"></p>
+                </div>
+                {% else %}
+                <div class="alert alert-warning mb-0">
+                    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+                    Browser reminders are not configured on this server yet.
+                </div>
+                {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <p class="small text-muted mt-4 mb-0">
+            Browser reminders require permission and a secure connection (HTTPS).
+            Localhost is supported for development.
+        </p>
+    </div>
+</section>
+
+{% if push_configured %}
+<script src="{{ url_for('static', filename='js/notifications.js') }}" defer></script>
+{% endif %}
+{% endblock %}
