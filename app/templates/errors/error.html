@@ -47,13 +47,12 @@
                         {{ error_secondary_label }}
                     </a>
                     {% elif error_retry %}
-                    <button type="button"
-                            class="btn btn-outline-secondary"
-                            onclick="window.location.reload();">
+                    <a href="{{ request.path }}"
+                       class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-clockwise me-1"
                            aria-hidden="true"></i>
                         Try Again
-                    </button>
+                    </a>
                     {% endif %}
                 </div>
 

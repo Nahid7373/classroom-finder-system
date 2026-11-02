@@ -54,6 +54,11 @@ from app.models import (
 from app.parsers.parser_router import ParserRouter
 from app.parsers.staging_service import StagingService
 from app.parsers.validator import EventValidator
+from app.security.uploads import (
+    routine_upload_path,
+    routine_upload_root,
+    validate_routine_file,
+)
 
 
 admin_bp = Blueprint(
@@ -2669,38 +2674,51 @@ def upload_routine():
                 form=form,
             )
 
-        extension = (
-            Path(original_name)
-            .suffix
-            .lower()
-            .lstrip(".")
-        )
-
-        unique_name = (
-            f"{uuid4().hex}_{original_name}"
-        )
-
-        upload_root = (
-            Path(current_app.root_path).parent
-            / "uploads"
-            / "routines"
-        )
+        extension = Path(original_name).suffix.lower().lstrip(".")
+        unique_name = f"{uuid4().hex}_{original_name}"
+        upload_root = routine_upload_root()
 
         upload_root.mkdir(
             parents=True,
             exist_ok=True,
         )
 
-        saved_path = upload_root / unique_name
+        saved_path = routine_upload_path(unique_name)
+        with saved_path.open("xb") as destination:
+            routine_file.save(destination)
 
-        routine_file.save(saved_path)
+        try:
+            detected_file_type = validate_routine_file(
+                saved_path
+            )
+            if detected_file_type != extension:
+                raise ValueError(
+                    "The file content does not match its extension."
+                )
+        except (OSError, ValueError) as error:
+            try:
+                saved_path.unlink()
+            except FileNotFoundError:
+                pass
+            current_app.logger.info(
+                "Rejected invalid routine upload (%s).",
+                type(error).__name__,
+            )
+            flash(
+                "The uploaded file is not a readable PDF or XLSX routine.",
+                "danger",
+            )
+            return render_template(
+                "admin/routine_upload.html",
+                form=form,
+            ), 400
 
         routine_import = RoutineImport(
             department_id=form.department_id.data,
             semester_id=form.semester_id.data,
             uploaded_by=current_user.id,
             file_name=unique_name,
-            file_type=extension,
+            file_type=detected_file_type,
             parser_name=None,
             status="uploaded",
         )
@@ -2838,7 +2856,7 @@ def upload_routine():
                 )
             )
 
-        except Exception as error:
+        except Exception:
             db.session.rollback()
 
             routine_import = db.session.get(
@@ -2855,7 +2873,7 @@ def upload_routine():
             )
 
             flash(
-                f"Routine parsing failed: {error}",
+                "Routine parsing failed. Please check the file and try again.",
                 "danger",
             )
 
@@ -2939,12 +2957,22 @@ def reprocess_routine(import_id):
             url_for("admin.routine_imports")
         )
 
-    saved_path = (
-        Path(current_app.root_path).parent
-        / "uploads"
-        / "routines"
-        / routine_import.file_name
-    )
+    try:
+        saved_path = routine_upload_path(
+            routine_import.file_name
+        )
+    except ValueError:
+        current_app.logger.error(
+            "Stored routine import %s has an unsafe filename.",
+            routine_import.id,
+        )
+        routine_import.status = "failed"
+        db.session.commit()
+        flash(
+            "The uploaded routine file could not be found.",
+            "danger",
+        )
+        return redirect(url_for("admin.routine_imports"))
 
     if not saved_path.is_file():
         routine_import.status = "failed"

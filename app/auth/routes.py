@@ -6,6 +6,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_login import (
@@ -16,6 +17,7 @@ from flask_login import (
 )
 from flask_wtf.csrf import validate_csrf
 from sqlalchemy.exc import IntegrityError
+from urllib.parse import urlsplit
 from wtforms.validators import ValidationError
 
 from app.auth.forms import (
@@ -26,6 +28,7 @@ from app.auth.forms import (
     RegistrationForm,
 )
 from app.extensions import db
+from app.extensions import limiter
 from app.models import (
     Department,
     Faculty,
@@ -61,6 +64,21 @@ def redirect_by_role():
 
     return redirect(
         url_for("student.dashboard")
+    )
+
+
+def _is_safe_local_redirect(target: str | None) -> bool:
+    if not target or "\\" in target or any(
+        ord(character) < 32 for character in target
+    ):
+        return False
+
+    parsed = urlsplit(target)
+    return bool(
+        parsed.path.startswith("/")
+        and not parsed.path.startswith("//")
+        and not parsed.scheme
+        and not parsed.netloc
     )
 
 
@@ -120,6 +138,7 @@ def configure_department_choices(
     "/register",
     methods=["GET", "POST"],
 )
+@limiter.limit("5 per hour", methods=["POST"])
 def register():
     if current_user.is_authenticated:
         return redirect_by_role()
@@ -265,8 +284,13 @@ def register():
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            return jsonify(
-                error="This browser could not be linked. Please try again."
+            flash(
+                "An account already exists with this email.",
+                "danger",
+            )
+            return render_template(
+                "auth/register.html",
+                form=form,
             ), 409
 
         if automatically_linked:
@@ -297,6 +321,10 @@ def register():
 @auth_bp.route(
     "/login",
     methods=["GET", "POST"],
+)
+@limiter.limit(
+    "10 per minute; 100 per hour",
+    methods=["POST"],
 )
 def login():
     if current_user.is_authenticated:
@@ -339,6 +367,8 @@ def login():
                 form=form,
             )
 
+        session.clear()
+        session.permanent = True
         login_user(
             user,
             remember=form.remember.data,
@@ -351,10 +381,7 @@ def login():
 
         next_page = request.args.get("next")
 
-        if (
-            next_page
-            and next_page.startswith("/")
-        ):
+        if _is_safe_local_redirect(next_page):
             return redirect(next_page)
 
         if user.role == "admin":
@@ -377,7 +404,10 @@ def login():
     )
 
 
-@auth_bp.route("/logout")
+@auth_bp.route(
+    "/logout",
+    methods=["POST"],
+)
 @login_required
 def logout():
     logout_user()
@@ -713,6 +743,7 @@ def disable_notification_reminders():
     methods=["GET", "POST"],
 )
 @login_required
+@limiter.limit("5 per hour", methods=["POST"])
 def change_password():
     form = ChangePasswordForm()
 

@@ -257,13 +257,17 @@ Copy `.env.example` to `.env`:
 Copy-Item .env.example .env
 ```
 
-Default local database configuration:
+Edit `.env` and set a private random development key and the connection URL
+for your local MySQL database. Generate a key with:
 
-```env
-DATABASE_URL=mysql+pymysql://root:@127.0.0.1:3306/classroom_finder
+```powershell
+py -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Change the database credentials if your MySQL installation uses a password.
+`SECRET_KEY` and `DATABASE_URL` are required; the application no longer
+provides a default key or database account. Keep `.env` private and out of
+version control. For production settings and deployment requirements, see
+[SECURITY_CONFIGURATION.md](./SECURITY_CONFIGURATION.md).
 
 ### 6. Apply database migrations
 
